@@ -40,8 +40,15 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
     requestCameraPermission();
   }, []);
 
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
   const requestCameraPermission = async () => {
     try {
+      // Check if mediaDevices is supported
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera not supported. Use HTTPS or localhost for camera access.');
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'environment', // Use back camera on iPhone
@@ -55,10 +62,12 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
         setHasPermission(true);
+        setCameraError(null);
       }
     } catch (err) {
       console.error('Camera permission denied:', err);
       setHasPermission(false);
+      setCameraError(err instanceof Error ? err.message : 'Camera access denied');
     }
   };
 
@@ -154,12 +163,27 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
       <div className="flex flex-col items-center justify-center min-h-[400px] p-6 bg-gray-900 rounded-2xl">
         <Camera className="w-16 h-16 text-gray-400 mb-4" />
         <p className="text-white text-center mb-4">Camera access is required for motion capture</p>
+        {cameraError && (
+          <div className="bg-red-900/50 border border-red-500 rounded-lg p-3 mb-4 max-w-sm">
+            <p className="text-red-200 text-sm text-center">
+              <strong>Error:</strong> {cameraError}
+            </p>
+            {cameraError.includes('HTTPS') && (
+              <p className="text-red-300 text-xs mt-2 text-center">
+                iPhone requires HTTPS for camera. Use the same WiFi network.
+              </p>
+            )}
+          </div>
+        )}
         <button
           onClick={requestCameraPermission}
-          className="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold"
+          className="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-700 transition-colors"
         >
           Allow Camera Access
         </button>
+        <p className="text-gray-500 text-xs mt-4 text-center max-w-xs">
+          Camera requires secure context (HTTPS or localhost) and user permission.
+        </p>
       </div>
     );
   }
