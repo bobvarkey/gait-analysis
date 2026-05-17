@@ -9,7 +9,7 @@ export default function Auth() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
-  const { signIn, signUp, signInAnonymously } = useAuth();
+  const { signIn, signUp, signInAsGuest } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,16 +28,12 @@ export default function Auth() {
     }
   };
 
-  const handleGuest = async () => {
+  const handleGuest = () => {
     setError('');
     setGuestLoading(true);
-    try {
-      await signInAnonymously();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
-    } finally {
-      setGuestLoading(false);
-    }
+    // Local guest mode - no Supabase required
+    signInAsGuest();
+    setGuestLoading(false);
   };
 
   return (

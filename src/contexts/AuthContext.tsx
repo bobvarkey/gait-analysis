@@ -4,10 +4,12 @@ import { supabase } from '../lib/supabase';
 
 interface AuthContextType {
   user: User | null;
+  isGuest: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signInAnonymously: () => Promise<void>;
+  signInAsGuest: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -15,9 +17,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Check for saved guest mode in localStorage
+    const savedGuest = localStorage.getItem('guestMode') === 'true';
+    if (savedGuest) {
+      setIsGuest(true);
+      setLoading(false);
+      return;
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
       setLoading(false);
@@ -47,13 +58,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   };
 
+  const signInAsGuest = () => {
+    setIsGuest(true);
+    localStorage.setItem('guestMode', 'true');
+  };
+
   const signOut = async () => {
+    if (isGuest) {
+      setIsGuest(false);
+      localStorage.removeItem('guestMode');
+      return;
+    }
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signInAnonymously, signOut }}>
+    <AuthContext.Provider value={{ user, isGuest, loading, signIn, signUp, signInAnonymously, signInAsGuest, signOut }}>
       {children}
     </AuthContext.Provider>
   );
