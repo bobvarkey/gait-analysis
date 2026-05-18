@@ -493,12 +493,43 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           className={`absolute inset-0 w-full h-full ${isRecording ? 'opacity-50' : 'opacity-0'}`}
         />
 
-        {/* Positioning Guide */}
+        {/* Positioning Frame - Professional body outline */}
         {!isRecording && (
           <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-48 h-80 border-4 border-blue-400 border-dashed rounded-2xl">
-              <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-blue-600 text-white text-xs px-3 py-1 rounded-full whitespace-nowrap">
-                Stand here
+            {/* Corner markers */}
+            <div className="absolute top-4 left-4 w-8 h-8 border-l-4 border-t-4 border-white/80" />
+            <div className="absolute top-4 right-4 w-8 h-8 border-r-4 border-t-4 border-white/80" />
+            <div className="absolute bottom-4 left-4 w-8 h-8 border-l-4 border-b-4 border-white/80" />
+            <div className="absolute bottom-4 right-4 w-8 h-8 border-r-4 border-b-4 border-white/80" />
+
+            {/* Body outline guide */}
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+              {/* Head circle */}
+              <div className="w-16 h-16 border-2 border-dashed border-white/60 rounded-full mx-auto mb-2" />
+              {/* Shoulders */}
+              <div className="w-32 h-0 border-t-2 border-dashed border-white/60 mx-auto" />
+              {/* Body */}
+              <div className="w-24 h-48 border-2 border-dashed border-white/60 rounded-lg mx-auto mt-2" />
+              {/* Feet markers */}
+              <div className="flex justify-between w-20 mx-auto mt-2">
+                <div className="w-6 h-6 border-2 border-dashed border-white/60 rounded-full" />
+                <div className="w-6 h-6 border-2 border-dashed border-white/60 rounded-full" />
+              </div>
+            </div>
+
+            {/* Instructions */}
+            <div className="absolute top-20 left-0 right-0 text-center">
+              <div className="bg-black/50 backdrop-blur-sm text-white px-4 py-2 rounded-lg inline-block">
+                <p className="text-sm font-semibold">Position patient within frame</p>
+                <p className="text-xs text-white/80 mt-1">Ensure full body is visible</p>
+              </div>
+            </div>
+
+            {/* Bottom instructions */}
+            <div className="absolute bottom-24 left-0 right-0 text-center">
+              <div className="bg-blue-600/80 backdrop-blur-sm text-white px-4 py-2 rounded-lg inline-block">
+                <p className="text-sm font-semibold">Using Rear Camera</p>
+                <p className="text-xs text-white/90 mt-1">Tap button below to start recording</p>
               </div>
             </div>
           </div>
