@@ -51,6 +51,10 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
 
+  // Recording duration limits
+  const MIN_RECORDING_TIME = 5;
+  const MAX_RECORDING_TIME = 60;
+
   const requestCameraPermission = async () => {
     setIsRequesting(true);
     setCameraError(null);
@@ -154,9 +158,16 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
     setResult(null);
     setGaitMetrics(null);
 
-    // Start timer
+    // Start timer with auto-stop at MAX_RECORDING_TIME
     timerRef.current = setInterval(() => {
-      setRecordingTime(prev => prev + 1);
+      setRecordingTime(prev => {
+        const newTime = prev + 1;
+        if (newTime >= MAX_RECORDING_TIME) {
+          // Auto-stop at max duration
+          stopRecording();
+        }
+        return newTime;
+      });
     }, 1000);
 
     // Start MediaPipe processing
@@ -179,6 +190,12 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
   };
 
   const stopRecording = () => {
+    // Validate minimum recording time
+    if (recordingTime < MIN_RECORDING_TIME) {
+      alert(`Please record for at least ${MIN_RECORDING_TIME} seconds. Current: ${recordingTime}s`);
+      return;
+    }
+
     // Stop timer
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -535,11 +552,38 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           </div>
         )}
 
-        {/* Recording Timer */}
+        {/* Recording Timer with Progress */}
         {isRecording && (
-          <div className="absolute top-4 right-4 bg-red-600 text-white px-4 py-2 rounded-full flex items-center space-x-2">
-            <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-            <span className="font-mono font-bold">{formatTime(recordingTime)}</span>
+          <div className="absolute top-4 right-4 left-4">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center space-x-2 bg-red-600 text-white px-4 py-2 rounded-full">
+                <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                <span className="font-mono font-bold">{formatTime(recordingTime)}</span>
+              </div>
+              <div className="bg-black/50 text-white px-3 py-1 rounded-full text-sm">
+                {recordingTime < MIN_RECORDING_TIME ? (
+                  <span className="text-yellow-400">Min: {MIN_RECORDING_TIME}s</span>
+                ) : (
+                  <span>Max: {MAX_RECORDING_TIME}s</span>
+                )}
+              </div>
+            </div>
+            {/* Progress bar */}
+            <div className="w-full h-2 bg-gray-700/50 rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-1000 ${
+                  recordingTime < MIN_RECORDING_TIME
+                    ? 'bg-yellow-500'
+                    : 'bg-green-500'
+                }`}
+                style={{ width: `${Math.min((recordingTime / MAX_RECORDING_TIME) * 100, 100)}%` }}
+              />
+            </div>
+            {recordingTime < MIN_RECORDING_TIME && (
+              <p className="text-yellow-400 text-xs text-center mt-2">
+                Record at least {MIN_RECORDING_TIME}s to save
+              </p>
+            )}
           </div>
         )}
 
@@ -573,7 +617,9 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
         </div>
 
         <p className="text-white text-center mt-4 text-sm">
-          {isRecording ? 'Tap to stop recording' : 'Tap to start recording'}
+          {isRecording
+            ? `Tap to stop (${MIN_RECORDING_TIME}s min, ${MAX_RECORDING_TIME}s max)`
+            : `Tap to start (${MIN_RECORDING_TIME}s - ${MAX_RECORDING_TIME}s)`}
         </p>
       </div>
 
