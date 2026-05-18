@@ -57,6 +57,41 @@
             display: inline-block;
             margin-top: 10px;
         }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: left;
+        }
+        .warning strong {
+            color: #856404;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #28a745;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: left;
+        }
+        .success strong {
+            color: #155724;
+        }
+        .network-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: left;
+        }
+        .network-info code {
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
     </style>
 </head>
 <body>
@@ -72,34 +107,87 @@
         <a href="#" class="button" id="open-link" target="_blank">Open App</a>
     </div>
 
+    <div class="warning">
+        <strong>⚠️ Important for Camera Access:</strong>
+        <p>Camera access on iPhone requires:</p>
+        <ol>
+            <li><strong>Same WiFi Network:</strong> Your iPhone and computer must be on the same WiFi network</li>
+            <li><strong>Safari Browser:</strong> Use Safari for best camera compatibility</li>
+            <li><strong>HTTPS Required:</strong> Camera doesn't work over plain HTTP (except localhost)</li>
+        </ol>
+    </div>
+
+    <div class="network-info">
+        <strong>Your Network Info:</strong>
+        <div id="network-ips">Detecting...</div>
+        <p style="margin-top: 10px; font-size: 14px; color: #666;">
+            Use an IP that matches your iPhone's network (usually starts with 192.168.x.x or 10.x.x.x)
+        </p>
+    </div>
+
     <div class="instructions">
         <h3>Setup Instructions:</h3>
         <ol>
+            <li>Make sure your iPhone and computer are on the same WiFi network</li>
             <li>Open your iPhone camera and scan the QR code above</li>
             <li>Tap the notification to open the app in Safari</li>
+            <li>Tap "Continue as Guest" (no account needed)</li>
             <li>Allow camera access when prompted</li>
-            <li>Add the app to your home screen (Share → Add to Home Screen) for easy access</li>
+            <li>Add to Home Screen for native app experience (Share → Add to Home Screen)</li>
         </ol>
-        <p><strong>Note:</strong> This app requires camera access to perform 3D motion capture using MediaPipe.</p>
+        <p><strong>Note:</strong> This app works entirely on your device - no data is sent to servers.</p>
+    </div>
+
+    <div class="success">
+        <strong>✓ Troubleshooting:</strong>
+        <ul>
+            <li>If camera doesn't work: Make sure you're accessing via HTTPS or localhost</li>
+            <li>If QR code doesn't scan: Type the URL manually in Safari</li>
+            <li>For best results: Use Safari (not Chrome) on iPhone</li>
+            <li>Still not working? Try the Expo wrapper in the <code>expo-wrapper/</code> folder</li>
+        </ul>
     </div>
 
     <script>
-        // Get URL from query parameter or use default
+        // Try to detect the actual server URL
+        // Priority: query param > current URL > default
         const urlParams = new URLSearchParams(window.location.search);
-        const APP_URL = urlParams.get('url') || 'http://localhost:5173';
+        let appUrl = urlParams.get('url');
 
-        document.getElementById('app-url').textContent = APP_URL;
-        document.getElementById('open-link').href = APP_URL;
+        if (!appUrl) {
+            // Get current URL and modify port to match dev server
+            const currentUrl = window.location.href;
+            // If we're serving from file://, use default
+            if (currentUrl.startsWith('file:')) {
+                appUrl = 'http://192.168.29.233:5177';
+            } else {
+                appUrl = currentUrl.replace(/\/[^\/]*$/, '');
+            }
+        }
+
+        document.getElementById('app-url').textContent = appUrl;
+        document.getElementById('open-link').href = appUrl;
 
         // Generate QR code
         new QRCode(document.getElementById("qrcode"), {
-            text: APP_URL,
+            text: appUrl,
             width: 256,
             height: 256,
             colorDark : "#000000",
             colorLight : "#ffffff",
             correctLevel : QRCode.CorrectLevel.H
         });
+
+        // Display network info
+        const networkInfo = document.getElementById('network-ips');
+        const currentHost = window.location.host || 'file://';
+        const currentProtocol = window.location.protocol;
+
+        networkInfo.innerHTML = `
+            <p>Current: <code>${appUrl}</code></p>
+            <p>Protocol: <code>${currentProtocol}</code></p>
+            ${appUrl.startsWith('http:') ? '<p style="color: #dc3545; margin-top: 10px;">⚠️ Camera requires HTTPS on iPhone</p>' : '<p style="color: #28a745; margin-top: 10px;">✓ HTTPS enabled - camera should work</p>'}
+        `;
     </script>
 </body>
 </html>
