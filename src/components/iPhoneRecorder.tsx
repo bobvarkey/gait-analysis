@@ -74,12 +74,12 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
       let stream: MediaStream | null = null;
       let lastError: Error | null = null;
 
-      // Try back camera first
+      // Try back camera first (use 'ideal' not 'exact' for better compatibility)
       try {
         console.log('Trying back camera...');
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { exact: 'environment' },
+            facingMode: { ideal: 'environment' },
             width: { ideal: 1280 },
             height: { ideal: 720 }
           },
@@ -95,7 +95,7 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           console.log('Trying front camera...');
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
-              facingMode: 'user',
+              facingMode: { ideal: 'user' },
               width: { ideal: 1280 },
               height: { ideal: 720 }
             },
