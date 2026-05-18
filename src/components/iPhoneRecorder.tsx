@@ -35,30 +35,48 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Request camera permission on mount
-  useEffect(() => {
-    requestCameraPermission();
-  }, []);
+  // Don't auto-request camera on iPhone - requires user gesture
+  // Camera will be requested when user clicks "Allow Camera Access" button
+
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [isRequesting, setIsRequesting] = useState(false);
 
   const requestCameraPermission = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'environment', // Use back camera on iPhone
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: false
-      });
+    setIsRequesting(true);
+    setCameraError(null);
 
-      if (videoRef.current) {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera API not available. Please use Safari on iPhone.');
+      }
+
+      let stream: MediaStream | null = null;
+
+      // Try back camera first, then front camera
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      } catch {
+        console.log('Back camera failed, trying front camera...');
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+      }
+
+      if (videoRef.current && stream) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
         setHasPermission(true);
       }
     } catch (err) {
-      console.error('Camera permission denied:', err);
+      console.error('Camera error:', err);
+      setCameraError(err instanceof Error ? err.message : 'Camera access denied');
       setHasPermission(false);
+    } finally {
+      setIsRequesting(false);
     }
   };
 
@@ -154,12 +172,33 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
       <div className="flex flex-col items-center justify-center min-h-[400px] p-6 bg-gray-900 rounded-2xl">
         <Camera className="w-16 h-16 text-gray-400 mb-4" />
         <p className="text-white text-center mb-4">Camera access is required for motion capture</p>
+
+        {cameraError && (
+          <div className="bg-red-900/50 border border-red-500 rounded-lg p-3 mb-4 max-w-sm">
+            <p className="text-red-200 text-sm text-center">
+              <strong>Error:</strong> {cameraError}
+            </p>
+          </div>
+        )}
+
         <button
           onClick={requestCameraPermission}
-          className="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold"
+          disabled={isRequesting}
+          className="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
         >
-          Allow Camera Access
+          {isRequesting ? (
+            <>
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span>Requesting access...</span>
+            </>
+          ) : (
+            <span>Allow Camera Access</span>
+          )}
         </button>
+
+        <p className="text-gray-500 text-xs mt-4 text-center max-w-xs">
+          Tip: On iPhone, you may need to tap the button above and then allow camera access in the permission popup.
+        </p>
       </div>
     );
   }
