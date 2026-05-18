@@ -1,10 +1,3 @@
-/**
- * Motion3DViewer Component
- *
- * A Three.js-based 3D visualization component for displaying
- * skeletal motion capture data from FreeMoCap.
- */
-
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { motion } from '../services/freemocapApi';
@@ -16,6 +9,74 @@ interface Motion3DViewerProps {
   height?: number;
   autoPlay?: boolean;
 }
+
+// Anatomical color zones for joints
+const JOINT_COLORS: Record<string, number> = {
+  // Head / neck
+  nose: 0xe8d5b7, left_eye: 0xe8d5b7, right_eye: 0xe8d5b7,
+  left_ear: 0xe8d5b7, right_ear: 0xe8d5b7, mouth_left: 0xe8d5b7,
+  mouth_right: 0xe8d5b7,
+  // Shoulders / arms
+  left_shoulder: 0x5ba4cf, right_shoulder: 0x5ba4cf,
+  leftShoulder: 0x5ba4cf, rightShoulder: 0x5ba4cf,
+  left_elbow: 0x4a90d9, right_elbow: 0x4a90d9,
+  leftElbow: 0x4a90d9, rightElbow: 0x4a90d9,
+  left_wrist: 0x74b9e8, right_wrist: 0x74b9e8,
+  leftWrist: 0x74b9e8, rightWrist: 0x74b9e8,
+  // Hips / legs
+  left_hip: 0x82c4a0, right_hip: 0x82c4a0,
+  leftHip: 0x82c4a0, rightHip: 0x82c4a0,
+  left_knee: 0x5faf83, right_knee: 0x5faf83,
+  leftKnee: 0x5faf83, rightKnee: 0x5faf83,
+  left_ankle: 0x90d4b0, right_ankle: 0x90d4b0,
+  leftAnkle: 0x90d4b0, rightAnkle: 0x90d4b0,
+  left_heel: 0xaee4c6, right_heel: 0xaee4c6,
+  leftHeel: 0xaee4c6, rightHeel: 0xaee4c6,
+  left_foot_index: 0xc0edd6, right_foot_index: 0xc0edd6,
+  leftFootIndex: 0xc0edd6, rightFootIndex: 0xc0edd6,
+};
+
+// Bone segment color (dim teal-silver)
+const BONE_COLOR = 0x8ab4c8;
+const DEFAULT_JOINT_COLOR = 0xc8d8e8;
+
+const freemocapConnections = [
+  ['left_shoulder', 'right_shoulder'],
+  ['left_shoulder', 'left_elbow'],
+  ['right_shoulder', 'right_elbow'],
+  ['left_elbow', 'left_wrist'],
+  ['right_elbow', 'right_wrist'],
+  ['left_shoulder', 'left_hip'],
+  ['right_shoulder', 'right_hip'],
+  ['left_hip', 'right_hip'],
+  ['left_hip', 'left_knee'],
+  ['right_hip', 'right_knee'],
+  ['left_knee', 'left_ankle'],
+  ['right_knee', 'right_ankle'],
+  ['left_ankle', 'left_heel'],
+  ['right_ankle', 'right_heel'],
+  ['left_heel', 'left_foot_index'],
+  ['right_heel', 'right_foot_index'],
+];
+
+const mediaPipeConnections = [
+  ['leftShoulder', 'rightShoulder'],
+  ['leftShoulder', 'leftElbow'],
+  ['rightShoulder', 'rightElbow'],
+  ['leftElbow', 'leftWrist'],
+  ['rightElbow', 'rightWrist'],
+  ['leftShoulder', 'leftHip'],
+  ['rightShoulder', 'rightHip'],
+  ['leftHip', 'rightHip'],
+  ['leftHip', 'leftKnee'],
+  ['rightHip', 'rightKnee'],
+  ['leftKnee', 'leftAnkle'],
+  ['rightKnee', 'rightAnkle'],
+  ['leftAnkle', 'leftHeel'],
+  ['rightAnkle', 'rightHeel'],
+  ['leftHeel', 'leftFootIndex'],
+  ['rightHeel', 'rightFootIndex'],
+];
 
 export default function Motion3DViewer({
   motionData,
@@ -30,106 +91,133 @@ export default function Motion3DViewer({
   const skeletonRef = useRef<THREE.Group | null>(null);
   const animationRef = useRef<number | null>(null);
   const frameIndexRef = useRef(0);
+  const isDraggingRef = useRef(false);
+  const lastMouseRef = useRef({ x: 0, y: 0 });
+  const orbitRef = useRef({ theta: 0, phi: Math.PI / 4, radius: 3.5 });
 
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [totalFrames, setTotalFrames] = useState(0);
 
-  // Skeleton connections (parent -> child joints) - FreeMoCap format
-  const freemocapConnections = [
-    ['left_shoulder', 'right_shoulder'],
-    ['left_shoulder', 'left_elbow'],
-    ['right_shoulder', 'right_elbow'],
-    ['left_elbow', 'left_wrist'],
-    ['right_elbow', 'right_wrist'],
-    ['left_shoulder', 'left_hip'],
-    ['right_shoulder', 'right_hip'],
-    ['left_hip', 'right_hip'],
-    ['left_hip', 'left_knee'],
-    ['right_hip', 'right_knee'],
-    ['left_knee', 'left_ankle'],
-    ['right_knee', 'right_ankle'],
-    ['left_ankle', 'left_heel'],
-    ['right_ankle', 'right_heel'],
-    ['left_heel', 'left_foot_index'],
-    ['right_heel', 'right_foot_index'],
-  ];
-
-  // MediaPipe format connections (camelCase)
-  const mediaPipeConnections = [
-    ['leftShoulder', 'rightShoulder'],
-    ['leftShoulder', 'leftElbow'],
-    ['rightShoulder', 'rightElbow'],
-    ['leftElbow', 'leftWrist'],
-    ['rightElbow', 'rightWrist'],
-    ['leftShoulder', 'leftHip'],
-    ['rightShoulder', 'rightHip'],
-    ['leftHip', 'rightHip'],
-    ['leftHip', 'leftKnee'],
-    ['rightHip', 'rightKnee'],
-    ['leftKnee', 'leftAnkle'],
-    ['rightKnee', 'rightAnkle'],
-    ['leftAnkle', 'leftHeel'],
-    ['rightAnkle', 'rightHeel'],
-    ['leftHeel', 'leftFootIndex'],
-    ['rightHeel', 'rightFootIndex'],
-  ];
+  const isMediaPipeFormat = (data: any): boolean =>
+    data && 'jointNames' in data && Array.isArray(data.jointNames);
 
   useEffect(() => {
     if (!containerRef.current) return;
 
-    // Initialize Three.js scene
+    // Scene
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1a1a2e);
+    scene.background = new THREE.Color(0x0a0f1a);
+    scene.fog = new THREE.FogExp2(0x0a0f1a, 0.06);
     sceneRef.current = scene;
 
-    // Add grid
-    const gridHelper = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+    // Subtle grid — barely visible
+    const gridHelper = new THREE.GridHelper(12, 24, 0x1a2a3a, 0x111d2a);
+    gridHelper.position.y = -0.01;
     scene.add(gridHelper);
 
-    // Add axes
-    const axesHelper = new THREE.AxesHelper(2);
-    scene.add(axesHelper);
+    // Ground reflection plane
+    const planeGeo = new THREE.PlaneGeometry(12, 12);
+    const planeMat = new THREE.MeshStandardMaterial({
+      color: 0x0d1520,
+      roughness: 0.9,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.6,
+    });
+    const plane = new THREE.Mesh(planeGeo, planeMat);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = -0.02;
+    scene.add(plane);
 
-    // Setup camera
-    const camera = new THREE.PerspectiveCamera(
-      75,
-      width / height,
-      0.1,
-      1000
-    );
-    camera.position.set(0, 1.5, 3);
-    camera.lookAt(0, 0.5, 0);
+    // Camera
+    const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+    camera.position.set(0, 1.5, 3.5);
+    camera.lookAt(0, 0.8, 0);
     cameraRef.current = camera;
 
-    // Setup renderer
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
     containerRef.current.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
-    // Add lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    // Lighting — cinematic three-point setup
+    const ambientLight = new THREE.AmbientLight(0x1a2a3a, 1.2);
     scene.add(ambientLight);
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    directionalLight.position.set(5, 10, 5);
-    scene.add(directionalLight);
+    const keyLight = new THREE.DirectionalLight(0xd0e8ff, 2.5);
+    keyLight.position.set(3, 6, 4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 20;
+    scene.add(keyLight);
 
-    // Create skeleton group
+    const fillLight = new THREE.DirectionalLight(0x8ab4d0, 0.8);
+    fillLight.position.set(-4, 3, -2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x4060a0, 1.0);
+    rimLight.position.set(0, 2, -5);
+    scene.add(rimLight);
+
+    // Point light at skeleton center for glow
+    const pointLight = new THREE.PointLight(0x3a6080, 2.0, 5);
+    pointLight.position.set(0, 1, 0);
+    scene.add(pointLight);
+
+    // Skeleton group
     const skeletonGroup = new THREE.Group();
     scene.add(skeletonGroup);
     skeletonRef.current = skeletonGroup;
+
+    // Mouse orbit controls
+    const canvas = renderer.domElement;
+
+    const onMouseDown = (e: MouseEvent) => {
+      isDraggingRef.current = true;
+      lastMouseRef.current = { x: e.clientX, y: e.clientY };
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      if (!isDraggingRef.current) return;
+      const dx = e.clientX - lastMouseRef.current.x;
+      const dy = e.clientY - lastMouseRef.current.y;
+      orbitRef.current.theta -= dx * 0.008;
+      orbitRef.current.phi = Math.max(0.1, Math.min(Math.PI / 2, orbitRef.current.phi + dy * 0.008));
+      lastMouseRef.current = { x: e.clientX, y: e.clientY };
+    };
+    const onMouseUp = () => { isDraggingRef.current = false; };
+    const onWheel = (e: WheelEvent) => {
+      orbitRef.current.radius = Math.max(1.5, Math.min(8, orbitRef.current.radius + e.deltaY * 0.005));
+    };
+
+    canvas.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    canvas.addEventListener('wheel', onWheel, { passive: true });
 
     // Animation loop
     const animate = () => {
       animationRef.current = requestAnimationFrame(animate);
 
+      // Orbit camera
+      const { theta, phi, radius } = orbitRef.current;
+      camera.position.set(
+        radius * Math.sin(phi) * Math.sin(theta),
+        radius * Math.cos(phi) + 0.8,
+        radius * Math.sin(phi) * Math.cos(theta)
+      );
+      camera.lookAt(0, 0.8, 0);
+
       if (isPlaying && motionData && motionData.frames.length > 0) {
         updateSkeleton();
-        frameIndexRef.current =
-          (frameIndexRef.current + 1) % motionData.frames.length;
+        frameIndexRef.current = (frameIndexRef.current + 1) % motionData.frames.length;
         setCurrentFrame(frameIndexRef.current);
       }
 
@@ -137,11 +225,12 @@ export default function Motion3DViewer({
     };
     animate();
 
-    // Cleanup
     return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      canvas.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      canvas.removeEventListener('wheel', onWheel);
       renderer.dispose();
       if (containerRef.current && renderer.domElement) {
         containerRef.current.removeChild(renderer.domElement);
@@ -149,7 +238,6 @@ export default function Motion3DViewer({
     };
   }, [width, height, isPlaying, motionData]);
 
-  // Update skeleton when data changes
   useEffect(() => {
     if (motionData) {
       setTotalFrames(motionData.frames.length);
@@ -157,55 +245,48 @@ export default function Motion3DViewer({
     }
   }, [motionData]);
 
-  // Detect if data is MediaPipe format (has jointNames array)
-  const isMediaPipeFormat = (data: any): boolean => {
-    return data && 'jointNames' in data && Array.isArray(data.jointNames);
-  };
-
   const createSkeleton = () => {
     if (!skeletonRef.current || !motionData) return;
 
-    // Clear existing skeleton
     while (skeletonRef.current.children.length > 0) {
       const child = skeletonRef.current.children[0];
       if (child instanceof THREE.Mesh) {
         child.geometry.dispose();
-        if (child.material instanceof THREE.Material) {
-          child.material.dispose();
-        }
+        if (child.material instanceof THREE.Material) child.material.dispose();
       }
       skeletonRef.current.remove(child);
     }
 
-    // Create joint spheres
-    const jointGeometry = new THREE.SphereGeometry(0.03, 16, 16);
-    const jointMaterial = new THREE.MeshPhongMaterial({ color: 0x00ff00 });
-
-    // Use appropriate connections based on data format
     const connections = isMediaPipeFormat(motionData) ? mediaPipeConnections : freemocapConnections;
 
-    // Create joint meshes
-    connections.forEach((connection) => {
-      const [parentJoint, childJoint] = connection;
+    connections.forEach(([parentJoint, childJoint]) => {
+      [parentJoint, childJoint].forEach((name) => {
+        if (!skeletonRef.current?.getObjectByName(name)) {
+          const geo = new THREE.SphereGeometry(0.028, 20, 20);
+          const color = JOINT_COLORS[name] ?? DEFAULT_JOINT_COLOR;
+          const mat = new THREE.MeshStandardMaterial({
+            color,
+            emissive: color,
+            emissiveIntensity: 0.35,
+            roughness: 0.2,
+            metalness: 0.7,
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.name = name;
+          mesh.castShadow = true;
+          skeletonRef.current?.add(mesh);
+        }
+      });
 
-      // Parent joint
-      if (!skeletonRef.current?.getObjectByName(parentJoint)) {
-        const parentMesh = new THREE.Mesh(jointGeometry, jointMaterial.clone());
-        parentMesh.name = parentJoint;
-        skeletonRef.current?.add(parentMesh);
-      }
-
-      // Child joint
-      if (!skeletonRef.current?.getObjectByName(childJoint)) {
-        const childMesh = new THREE.Mesh(jointGeometry, jointMaterial.clone());
-        childMesh.name = childJoint;
-        skeletonRef.current?.add(childMesh);
-      }
-
-      // Create bone (line) between joints
-      const boneGeometry = new THREE.BufferGeometry();
-      const boneMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00 });
-      const line = new THREE.Line(boneGeometry, boneMaterial);
+      // Bone as a thin cylinder updated each frame via geometry
+      const boneGeo = new THREE.BufferGeometry();
+      const boneMat = new THREE.LineBasicMaterial({
+        color: BONE_COLOR,
+        transparent: true,
+        opacity: 0.55,
+        linewidth: 1,
+      });
+      const line = new THREE.Line(boneGeo, boneMat);
       line.name = `bone_${parentJoint}_${childJoint}`;
       skeletonRef.current?.add(line);
     });
@@ -213,68 +294,55 @@ export default function Motion3DViewer({
 
   const updateSkeleton = () => {
     if (!skeletonRef.current || !motionData) return;
-
     const frame = motionData.frames[frameIndexRef.current];
     if (!frame) return;
 
     const mediaPipeFormat = isMediaPipeFormat(motionData);
     const connections = mediaPipeFormat ? mediaPipeConnections : freemocapConnections;
+    const scale = 2;
 
-    // Update joint positions
     Object.entries(frame.joints).forEach(([jointName, joint]) => {
       const jointMesh = skeletonRef.current?.getObjectByName(jointName);
-      if (jointMesh && jointMesh instanceof THREE.Mesh) {
-        // Scale factor to convert to reasonable 3D space
-        const scale = 2;
-        jointMesh.position.set(
-          joint.x * scale,
-          -joint.y * scale + 1, // Flip Y and offset for ground
-          joint.z * scale
-        );
+      if (jointMesh instanceof THREE.Mesh) {
+        jointMesh.position.set(joint.x * scale, -joint.y * scale + 1, joint.z * scale);
 
-        // Color based on confidence (MediaPipe uses 'visibility', FreeMoCap uses 'confidence')
-        const material = jointMesh.material as THREE.MeshPhongMaterial;
+        const mat = jointMesh.material as THREE.MeshStandardMaterial;
         const confidence = 'confidence' in joint ? joint.confidence : joint.visibility;
+        const baseColor = JOINT_COLORS[jointName] ?? DEFAULT_JOINT_COLOR;
+
         if (confidence > 0.8) {
-          material.color.setHex(0x00ff00);
+          mat.color.setHex(baseColor);
+          mat.emissiveIntensity = 0.45;
+          mat.opacity = 1;
         } else if (confidence > 0.5) {
-          material.color.setHex(0xffff00);
+          mat.color.setHex(baseColor);
+          mat.emissiveIntensity = 0.2;
+          mat.opacity = 0.7;
         } else {
-          material.color.setHex(0xff0000);
+          mat.color.setHex(0x334455);
+          mat.emissiveIntensity = 0.0;
+          mat.opacity = 0.3;
         }
       }
     });
 
-    // Update bones (lines between joints)
-    connections.forEach((connection) => {
-      const [parentJoint, childJoint] = connection;
+    connections.forEach(([parentJoint, childJoint]) => {
       const parentMesh = skeletonRef.current?.getObjectByName(parentJoint);
       const childMesh = skeletonRef.current?.getObjectByName(childJoint);
-      const boneLine = skeletonRef.current?.getObjectByName(
-        `bone_${parentJoint}_${childJoint}`
-      );
+      const boneLine = skeletonRef.current?.getObjectByName(`bone_${parentJoint}_${childJoint}`);
 
-      if (parentMesh && childMesh && boneLine && boneLine instanceof THREE.Line) {
+      if (parentMesh && childMesh && boneLine instanceof THREE.Line) {
         const positions = new Float32Array([
-          parentMesh.position.x,
-          parentMesh.position.y,
-          parentMesh.position.z,
-          childMesh.position.x,
-          childMesh.position.y,
-          childMesh.position.z,
+          parentMesh.position.x, parentMesh.position.y, parentMesh.position.z,
+          childMesh.position.x, childMesh.position.y, childMesh.position.z,
         ]);
-        boneLine.geometry.setAttribute(
-          'position',
-          new THREE.BufferAttribute(positions, 3)
-        );
+        boneLine.geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         boneLine.geometry.attributes.position.needsUpdate = true;
       }
     });
   };
 
-  const handlePlayPause = () => {
-    setIsPlaying(!isPlaying);
-  };
+  const handlePlayPause = () => setIsPlaying(p => !p);
 
   const handleReset = () => {
     frameIndexRef.current = 0;
@@ -292,68 +360,94 @@ export default function Motion3DViewer({
   if (!motionData) {
     return (
       <div
-        className="flex items-center justify-center bg-gray-900 rounded-xl"
+        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
         style={{ width, height }}
       >
-        <p className="text-gray-400">No motion data available</p>
+        <div className="w-16 h-16 rounded-full border border-slate-700 flex items-center justify-center mb-3">
+          <div className="w-8 h-8 rounded-full border border-slate-600" />
+        </div>
+        <p className="text-slate-500 text-sm tracking-wide">No motion data</p>
       </div>
     );
   }
 
-  return (
-    <div className="relative">
-      <div
-        ref={containerRef}
-        className="rounded-xl overflow-hidden shadow-2xl"
-        style={{ width, height }}
-      />
+  const fps = ((motionData.fps || (motionData as any).fps) || 0).toFixed(1);
+  const duration = ((motionData.duration_seconds || (motionData as any).durationSeconds) || 0).toFixed(1);
+  const sessionId = (motionData.session_id || (motionData as any).sessionId || 'unknown').toString().slice(0, 8);
 
-      {/* Controls */}
-      <div className="absolute bottom-4 left-4 right-4 bg-black/70 backdrop-blur-sm rounded-lg p-4">
-        <div className="flex items-center space-x-4">
+  return (
+    <div className="relative select-none" style={{ width, height }}>
+      {/* Three.js canvas */}
+      <div ref={containerRef} className="rounded-xl overflow-hidden" style={{ width, height }} />
+
+      {/* Top-left session info */}
+      <div className="absolute top-4 left-4 bg-black/40 backdrop-blur-md border border-white/10 rounded-lg px-3 py-2 text-xs text-slate-300 space-y-0.5">
+        <p className="font-semibold text-white tracking-wide uppercase text-[10px] mb-1 opacity-60">3D Motion</p>
+        <p><span className="text-slate-500">Session</span> <span className="font-mono">{sessionId}</span></p>
+        <p><span className="text-slate-500">FPS</span> <span>{fps}</span></p>
+        <p><span className="text-slate-500">Duration</span> <span>{duration}s</span></p>
+      </div>
+
+      {/* Drag hint */}
+      <div className="absolute top-4 right-4 bg-black/30 backdrop-blur-md border border-white/8 rounded-lg px-3 py-1.5 text-[10px] text-slate-500 tracking-wide">
+        Drag to orbit · Scroll to zoom
+      </div>
+
+      {/* Bottom controls */}
+      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent rounded-b-xl px-4 pb-4 pt-8">
+        {/* Scrubber */}
+        <div className="mb-3">
+          <input
+            type="range"
+            min="0"
+            max={Math.max(0, totalFrames - 1)}
+            value={currentFrame}
+            onChange={handleSliderChange}
+            className="w-full h-1 rounded-full appearance-none cursor-pointer"
+            style={{
+              background: `linear-gradient(to right, #5ba4cf ${totalFrames > 0 ? (currentFrame / (totalFrames - 1)) * 100 : 0}%, #1e3040 0%)`,
+            }}
+          />
+          <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
+            <span>{currentFrame + 1}</span>
+            <span>{totalFrames}</span>
+          </div>
+        </div>
+
+        {/* Buttons */}
+        <div className="flex items-center space-x-2">
           <button
             onClick={handlePlayPause}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+            className="flex items-center space-x-2 bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
           >
-            {isPlaying ? 'Pause' : 'Play'}
+            {isPlaying ? (
+              <>
+                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                  <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
+                </svg>
+                <span>Pause</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                  <polygon points="5,3 19,12 5,21" />
+                </svg>
+                <span>Play</span>
+              </>
+            )}
           </button>
 
           <button
             onClick={handleReset}
-            className="bg-gray-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-gray-700 transition-colors"
+            className="flex items-center space-x-2 bg-slate-800/60 hover:bg-slate-700/60 border border-white/8 text-slate-300 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
           >
-            Reset
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            <span>Reset</span>
           </button>
-
-          <div className="flex-1">
-            <input
-              type="range"
-              min="0"
-              max={totalFrames - 1}
-              value={currentFrame}
-              onChange={handleSliderChange}
-              className="w-full"
-            />
-            <div className="flex justify-between text-xs text-white mt-1">
-              <span>Frame: {currentFrame + 1}</span>
-              <span>Total: {totalFrames}</span>
-            </div>
-          </div>
         </div>
-      </div>
-
-      {/* Info overlay */}
-      <div className="absolute top-4 left-4 bg-black/70 backdrop-blur-sm rounded-lg p-3 text-white text-sm">
-        <p className="font-semibold">3D Motion Capture</p>
-        <p className="text-gray-300">
-          Session: {(motionData.session_id || (motionData as any).sessionId || 'unknown').toString().slice(0, 8)}...
-        </p>
-        <p className="text-gray-300">
-          FPS: {((motionData.fps || (motionData as any).fps) || 0).toFixed(1)}
-        </p>
-        <p className="text-gray-300">
-          Duration: {((motionData.duration_seconds || (motionData as any).durationSeconds) || 0).toFixed(1)}s
-        </p>
       </div>
     </div>
   );
