@@ -35,118 +35,30 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Don't auto-request camera on iPhone - requires user gesture
-  // Camera will be requested when user clicks "Allow Camera Access" button
-
-  // Ensure video plays when stream is set
+  // Request camera permission on mount
   useEffect(() => {
-    if (hasPermission && videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      videoRef.current.play().catch(err => {
-        console.error('Video play error:', err);
-      });
-    }
-  }, [hasPermission]);
-
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const [isRequesting, setIsRequesting] = useState(false);
-
-  // Recording duration limits
-  const MIN_RECORDING_TIME = 5;
-  const MAX_RECORDING_TIME = 60;
+    requestCameraPermission();
+  }, []);
 
   const requestCameraPermission = async () => {
-    setIsRequesting(true);
-    setCameraError(null);
-
-    // Log debug info
-    console.log('Requesting camera access...');
-    console.log('User agent:', navigator.userAgent);
-    console.log('Protocol:', window.location.protocol);
-    console.log('mediaDevices available:', !!navigator.mediaDevices);
-    console.log('getUserMedia available:', !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
-
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Camera API not available. Please use Safari on iPhone with HTTPS.');
-      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'environment', // Use back camera on iPhone
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
 
-      let stream: MediaStream | null = null;
-      let lastError: Error | null = null;
-
-      // Try back camera first (use 'ideal' not 'exact' for better compatibility)
-      try {
-        console.log('Trying back camera...');
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
-          },
-          audio: false
-        });
-        console.log('Back camera success!');
-      } catch (backErr) {
-        console.log('Back camera failed:', backErr);
-        lastError = backErr as Error;
-
-        // Try any camera (front)
-        try {
-          console.log('Trying front camera...');
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: 'user' },
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
-            },
-            audio: false
-          });
-          console.log('Front camera success!');
-        } catch (frontErr) {
-          console.log('Front camera failed:', frontErr);
-          lastError = frontErr as Error;
-        }
-      }
-
-      // Try any video as last resort
-      if (!stream) {
-        try {
-          console.log('Trying any available camera...');
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false
-          });
-          console.log('Generic camera success!');
-        } catch (genericErr) {
-          console.log('All camera attempts failed');
-          throw lastError || genericErr;
-        }
-      }
-
-      if (videoRef.current && stream) {
+      if (videoRef.current) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
         setHasPermission(true);
-        console.log('Camera permission granted and stream set');
-      } else {
-        throw new Error('Video element not available');
       }
     } catch (err) {
-      console.error('Camera error:', err);
-      const errorMsg = err instanceof Error ? err.message : 'Camera access denied';
-      const userFriendlyMsg = errorMsg.includes('Permission denied') || errorMsg.includes('NotAllowed')
-        ? 'Camera permission was denied. Please enable camera access in Safari Settings > Camera.'
-        : errorMsg.includes('NotFound')
-        ? 'No camera found on this device.'
-        : errorMsg.includes('NotReadable')
-        ? 'Camera is already in use by another app.'
-        : errorMsg.includes('HTTPS')
-        ? 'Camera requires HTTPS. Please use a secure connection.'
-        : `Camera error: ${errorMsg}`;
-      setCameraError(userFriendlyMsg);
+      console.error('Camera permission denied:', err);
       setHasPermission(false);
-    } finally {
-      setIsRequesting(false);
     }
   };
 
@@ -158,16 +70,9 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
     setResult(null);
     setGaitMetrics(null);
 
-    // Start timer with auto-stop at MAX_RECORDING_TIME
+    // Start timer
     timerRef.current = setInterval(() => {
-      setRecordingTime(prev => {
-        const newTime = prev + 1;
-        if (newTime >= MAX_RECORDING_TIME) {
-          // Auto-stop at max duration
-          stopRecording();
-        }
-        return newTime;
-      });
+      setRecordingTime(prev => prev + 1);
     }, 1000);
 
     // Start MediaPipe processing
@@ -190,12 +95,6 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
   };
 
   const stopRecording = () => {
-    // Validate minimum recording time
-    if (recordingTime < MIN_RECORDING_TIME) {
-      alert(`Please record for at least ${MIN_RECORDING_TIME} seconds. Current: ${recordingTime}s`);
-      return;
-    }
-
     // Stop timer
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -249,50 +148,18 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Permission denied view - render video element hidden so ref is available
+  // Permission denied view
   if (!hasPermission) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] p-6 bg-gray-900 rounded-2xl">
-        {/* Hidden video element so ref is available for camera setup */}
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          webkit-playsinline="true"
-          muted
-          controls={false}
-          className="hidden"
-        />
-
         <Camera className="w-16 h-16 text-gray-400 mb-4" />
         <p className="text-white text-center mb-4">Camera access is required for motion capture</p>
-
-        {cameraError && (
-          <div className="bg-red-900/50 border border-red-500 rounded-lg p-3 mb-4 max-w-sm">
-            <p className="text-red-200 text-sm text-center">
-              <strong>Error:</strong> {cameraError}
-            </p>
-          </div>
-        )}
-
         <button
           onClick={requestCameraPermission}
-          disabled={isRequesting}
-          className="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
+          className="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold"
         >
-          {isRequesting ? (
-            <>
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              <span>Requesting access...</span>
-            </>
-          ) : (
-            <span>Allow Camera Access</span>
-          )}
+          Allow Camera Access
         </button>
-
-        <p className="text-gray-500 text-xs mt-4 text-center max-w-xs">
-          Tip: On iPhone, you may need to tap the button above and then allow camera access in the permission popup.
-        </p>
       </div>
     );
   }
@@ -495,11 +362,8 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           ref={videoRef}
           autoPlay
           playsInline
-          webkit-playsinline="true"
           muted
-          controls={false}
           className="absolute inset-0 w-full h-full object-cover"
-          style={{ transform: 'scaleX(1)' }}
         />
 
         {/* Skeleton Overlay */}
@@ -510,80 +374,22 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           className={`absolute inset-0 w-full h-full ${isRecording ? 'opacity-50' : 'opacity-0'}`}
         />
 
-        {/* Positioning Frame - Professional body outline */}
+        {/* Positioning Guide */}
         {!isRecording && (
           <div className="absolute inset-0 pointer-events-none">
-            {/* Corner markers */}
-            <div className="absolute top-4 left-4 w-8 h-8 border-l-4 border-t-4 border-white/80" />
-            <div className="absolute top-4 right-4 w-8 h-8 border-r-4 border-t-4 border-white/80" />
-            <div className="absolute bottom-4 left-4 w-8 h-8 border-l-4 border-b-4 border-white/80" />
-            <div className="absolute bottom-4 right-4 w-8 h-8 border-r-4 border-b-4 border-white/80" />
-
-            {/* Body outline guide */}
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-              {/* Head circle */}
-              <div className="w-16 h-16 border-2 border-dashed border-white/60 rounded-full mx-auto mb-2" />
-              {/* Shoulders */}
-              <div className="w-32 h-0 border-t-2 border-dashed border-white/60 mx-auto" />
-              {/* Body */}
-              <div className="w-24 h-48 border-2 border-dashed border-white/60 rounded-lg mx-auto mt-2" />
-              {/* Feet markers */}
-              <div className="flex justify-between w-20 mx-auto mt-2">
-                <div className="w-6 h-6 border-2 border-dashed border-white/60 rounded-full" />
-                <div className="w-6 h-6 border-2 border-dashed border-white/60 rounded-full" />
-              </div>
-            </div>
-
-            {/* Instructions */}
-            <div className="absolute top-20 left-0 right-0 text-center">
-              <div className="bg-black/50 backdrop-blur-sm text-white px-4 py-2 rounded-lg inline-block">
-                <p className="text-sm font-semibold">Position patient within frame</p>
-                <p className="text-xs text-white/80 mt-1">Ensure full body is visible</p>
-              </div>
-            </div>
-
-            {/* Bottom instructions */}
-            <div className="absolute bottom-24 left-0 right-0 text-center">
-              <div className="bg-blue-600/80 backdrop-blur-sm text-white px-4 py-2 rounded-lg inline-block">
-                <p className="text-sm font-semibold">Using Rear Camera</p>
-                <p className="text-xs text-white/90 mt-1">Tap button below to start recording</p>
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-48 h-80 border-4 border-blue-400 border-dashed rounded-2xl">
+              <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-blue-600 text-white text-xs px-3 py-1 rounded-full whitespace-nowrap">
+                Stand here
               </div>
             </div>
           </div>
         )}
 
-        {/* Recording Timer with Progress */}
+        {/* Recording Timer */}
         {isRecording && (
-          <div className="absolute top-4 right-4 left-4">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center space-x-2 bg-red-600 text-white px-4 py-2 rounded-full">
-                <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                <span className="font-mono font-bold">{formatTime(recordingTime)}</span>
-              </div>
-              <div className="bg-black/50 text-white px-3 py-1 rounded-full text-sm">
-                {recordingTime < MIN_RECORDING_TIME ? (
-                  <span className="text-yellow-400">Min: {MIN_RECORDING_TIME}s</span>
-                ) : (
-                  <span>Max: {MAX_RECORDING_TIME}s</span>
-                )}
-              </div>
-            </div>
-            {/* Progress bar */}
-            <div className="w-full h-2 bg-gray-700/50 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all duration-1000 ${
-                  recordingTime < MIN_RECORDING_TIME
-                    ? 'bg-yellow-500'
-                    : 'bg-green-500'
-                }`}
-                style={{ width: `${Math.min((recordingTime / MAX_RECORDING_TIME) * 100, 100)}%` }}
-              />
-            </div>
-            {recordingTime < MIN_RECORDING_TIME && (
-              <p className="text-yellow-400 text-xs text-center mt-2">
-                Record at least {MIN_RECORDING_TIME}s to save
-              </p>
-            )}
+          <div className="absolute top-4 right-4 bg-red-600 text-white px-4 py-2 rounded-full flex items-center space-x-2">
+            <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+            <span className="font-mono font-bold">{formatTime(recordingTime)}</span>
           </div>
         )}
 
@@ -617,9 +423,7 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
         </div>
 
         <p className="text-white text-center mt-4 text-sm">
-          {isRecording
-            ? `Tap to stop (${MIN_RECORDING_TIME}s min, ${MAX_RECORDING_TIME}s max)`
-            : `Tap to start (${MIN_RECORDING_TIME}s - ${MAX_RECORDING_TIME}s)`}
+          {isRecording ? 'Tap to stop recording' : 'Tap to start recording'}
         </p>
       </div>
 
