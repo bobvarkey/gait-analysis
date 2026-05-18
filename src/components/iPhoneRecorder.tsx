@@ -38,6 +38,16 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
   // Don't auto-request camera on iPhone - requires user gesture
   // Camera will be requested when user clicks "Allow Camera Access" button
 
+  // Ensure video plays when stream is set
+  useEffect(() => {
+    if (hasPermission && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(err => {
+        console.error('Video play error:', err);
+      });
+    }
+  }, [hasPermission]);
+
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
 
@@ -45,35 +55,91 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
     setIsRequesting(true);
     setCameraError(null);
 
+    // Log debug info
+    console.log('Requesting camera access...');
+    console.log('User agent:', navigator.userAgent);
+    console.log('Protocol:', window.location.protocol);
+    console.log('mediaDevices available:', !!navigator.mediaDevices);
+    console.log('getUserMedia available:', !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Camera API not available. Please use Safari on iPhone.');
+        throw new Error('Camera API not available. Please use Safari on iPhone with HTTPS.');
       }
 
       let stream: MediaStream | null = null;
+      let lastError: Error | null = null;
 
-      // Try back camera first, then front camera
+      // Try back camera first
       try {
+        console.log('Trying back camera...');
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: {
+            facingMode: { exact: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
           audio: false
         });
-      } catch {
-        console.log('Back camera failed, trying front camera...');
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
+        console.log('Back camera success!');
+      } catch (backErr) {
+        console.log('Back camera failed:', backErr);
+        lastError = backErr as Error;
+
+        // Try any camera (front)
+        try {
+          console.log('Trying front camera...');
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: 'user',
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+          console.log('Front camera success!');
+        } catch (frontErr) {
+          console.log('Front camera failed:', frontErr);
+          lastError = frontErr as Error;
+        }
+      }
+
+      // Try any video as last resort
+      if (!stream) {
+        try {
+          console.log('Trying any available camera...');
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+          console.log('Generic camera success!');
+        } catch (genericErr) {
+          console.log('All camera attempts failed');
+          throw lastError || genericErr;
+        }
       }
 
       if (videoRef.current && stream) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
         setHasPermission(true);
+        console.log('Camera permission granted and stream set');
+      } else {
+        throw new Error('Video element not available');
       }
     } catch (err) {
       console.error('Camera error:', err);
-      setCameraError(err instanceof Error ? err.message : 'Camera access denied');
+      const errorMsg = err instanceof Error ? err.message : 'Camera access denied';
+      const userFriendlyMsg = errorMsg.includes('Permission denied') || errorMsg.includes('NotAllowed')
+        ? 'Camera permission was denied. Please enable camera access in Safari Settings > Camera.'
+        : errorMsg.includes('NotFound')
+        ? 'No camera found on this device.'
+        : errorMsg.includes('NotReadable')
+        ? 'Camera is already in use by another app.'
+        : errorMsg.includes('HTTPS')
+        ? 'Camera requires HTTPS. Please use a secure connection.'
+        : `Camera error: ${errorMsg}`;
+      setCameraError(userFriendlyMsg);
       setHasPermission(false);
     } finally {
       setIsRequesting(false);
@@ -166,10 +232,21 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Permission denied view
+  // Permission denied view - render video element hidden so ref is available
   if (!hasPermission) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] p-6 bg-gray-900 rounded-2xl">
+        {/* Hidden video element so ref is available for camera setup */}
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          webkit-playsinline="true"
+          muted
+          controls={false}
+          className="hidden"
+        />
+
         <Camera className="w-16 h-16 text-gray-400 mb-4" />
         <p className="text-white text-center mb-4">Camera access is required for motion capture</p>
 
@@ -401,8 +478,11 @@ export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           ref={videoRef}
           autoPlay
           playsInline
+          webkit-playsinline="true"
           muted
+          controls={false}
           className="absolute inset-0 w-full h-full object-cover"
+          style={{ transform: 'scaleX(1)' }}
         />
 
         {/* Skeleton Overlay */}
