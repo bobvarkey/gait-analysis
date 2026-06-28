@@ -1,7 +1,8 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { Activity, ArrowRight, Hand, LineChart, Lock, Video } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Activity, ArrowRight, Hand, LineChart, Lock, UserCircle, Video } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
@@ -19,10 +20,25 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
+  const navigate = useNavigate();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [guestBusy, setGuestBusy] = useState(false);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
   }, []);
+
+  async function continueAsGuest() {
+    setGuestBusy(true);
+    try {
+      const { error } = await supabase.auth.signInAnonymously();
+      if (error) throw error;
+      navigate({ to: "/dashboard" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Guest sign-in failed");
+    } finally {
+      setGuestBusy(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -67,12 +83,16 @@ function Landing() {
                   Create clinician account <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>
+              <Button variant="outline" size="lg" onClick={continueAsGuest} disabled={guestBusy}>
+                <UserCircle className="mr-2 h-4 w-4" />
+                {guestBusy ? "Starting…" : "Continue as guest"}
+              </Button>
               <Button asChild variant="ghost" size="lg">
                 <Link to="/auth" search={{ mode: "signin" }}>I already have one</Link>
               </Button>
             </div>
             <p className="mt-4 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-              <Lock className="mr-1 inline h-3 w-3" /> Per-clinician data isolation · private storage
+              <Lock className="mr-1 inline h-3 w-3" /> Guest data lives on this device · upgrade anytime
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-6">
