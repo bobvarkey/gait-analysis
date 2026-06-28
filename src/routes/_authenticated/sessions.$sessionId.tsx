@@ -205,7 +205,7 @@ function MetricsView({ type, metrics }: { type: "gait" | "hand"; metrics: Record
         ))}
       </div>
 
-      {type === "gait" && metrics.joint_angles_deg && (
+      {type === "gait" && Boolean(metrics.joint_angles_deg) && (
         <div className="rounded-lg border border-border bg-card p-4">
           <p className="mb-2 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Joint angles (°)</p>
           <div className="grid grid-cols-3 gap-3 text-sm">
