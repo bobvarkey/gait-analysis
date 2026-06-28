@@ -528,7 +528,7 @@ class MediaPipeProcessor {
     const stepEvents = this.detectStepEvents(frames);
 
     // Calculate step width with calibration
-    let stepWidths: number[] = [];
+    const stepWidths: number[] = [];
     frames.forEach(frame => {
       if (frame.joints.leftAnkle && frame.joints.rightAnkle) {
         const dx = (frame.joints.leftAnkle.x - frame.joints.rightAnkle.x) * pxToM;
@@ -631,7 +631,7 @@ class MediaPipeProcessor {
     const rightStride = rightStrideCount > 0 ? rightStrideTotal / rightStrideCount : 0;
 
     // Calculate step height from maximum foot elevation
-    let stepHeights: number[] = [];
+    const stepHeights: number[] = [];
     frames.forEach(frame => {
       if (frame.joints.leftAnkle && frame.joints.rightAnkle) {
         const leftHipY = frame.joints.leftHip?.y ?? 0.5;
@@ -653,8 +653,8 @@ class MediaPipeProcessor {
     const gaitSpeed = avgStride * cadence / 60;
 
     // Calculate sway with calibration
-    let lateralPositions: number[] = [];
-    let apPositions: number[] = [];
+    const lateralPositions: number[] = [];
+    const apPositions: number[] = [];
     frames.forEach(frame => {
       if (frame.joints.leftHip && frame.joints.rightHip) {
         const centerX = ((frame.joints.leftHip.x + frame.joints.rightHip.x) / 2) * pxToM;

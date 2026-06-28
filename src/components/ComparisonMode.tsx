@@ -104,7 +104,7 @@ export const ComparisonMode: React.FC<ComparisonModeProps> = ({
                 } else if (!session2 || session1.id === session.id) {
                   onSelectSessions(session1, session);
                 } else {
-                  onSelectSessions(session, null as any);
+                  onSelectSessions(session, null as unknown as AnalysisSession);
                 }
               }}
               className={`p-4 rounded-lg border text-left transition-all ${

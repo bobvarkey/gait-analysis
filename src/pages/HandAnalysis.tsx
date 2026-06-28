@@ -4,6 +4,7 @@ import { Patient } from '../types';
 import CameraRecorder from '../components/CameraRecorder';
 import AnalysisResults from '../components/AnalysisResults';
 import { analyzeHandMovement } from '../utils/analysis';
+import { AnalysisResults as AnalysisResultsType } from '../types';
 import { Loader2 } from 'lucide-react';
 
 interface HandAnalysisProps {
@@ -11,7 +12,7 @@ interface HandAnalysisProps {
 }
 
 export default function HandAnalysis({ selectedPatient }: HandAnalysisProps) {
-  const [analysisResults, setAnalysisResults] = useState<any>(null);
+  const [analysisResults, setAnalysisResults] = useState<AnalysisResultsType | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [handType, setHandType] = useState<'left' | 'right'>('right');

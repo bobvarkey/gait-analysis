@@ -59,7 +59,7 @@ export const GaitAnalysisPage: React.FC = () => {
     }
   }, []);
 
-  const handleAnalysisComplete = useCallback((frames: (GaitFrame | any)[], duration: number) => {
+  const handleAnalysisComplete = useCallback((frames: unknown[], duration: number) => {
     const gaitFrames = frames as GaitFrame[];
     const metrics = analyzeGait(gaitFrames, 500, duration);
     const dgi = calculateDGI(metrics, gaitFrames);

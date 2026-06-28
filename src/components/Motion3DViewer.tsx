@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { MotionCaptureData, JointData3D, FrameData3D } from '../services/freemocapApi';
-import type { MotionCaptureResult } from '../services/mediapipeProcessor';
-
-type AnyMotionData = MotionCaptureData | MotionCaptureResult;
-type AnyJoint = JointData3D | { x: number; y: number; z: number; visibility: number };
+import { motion } from '../services/freemocapApi';
+import { MotionCaptureResult } from '../services/mediapipeProcessor';
 
 interface Motion3DViewerProps {
-  motionData: AnyMotionData | null;
+  motionData: motion.MotionCaptureData | MotionCaptureResult | null;
   width?: number;
   height?: number;
   autoPlay?: boolean;
@@ -102,11 +99,12 @@ export default function Motion3DViewer({
   const [currentFrame, setCurrentFrame] = useState(0);
   const [totalFrames, setTotalFrames] = useState(0);
 
-  const isMediaPipeFormat = (data: any): boolean =>
-    data && 'jointNames' in data && Array.isArray(data.jointNames);
+  const isMediaPipeFormat = (data: unknown): boolean =>
+    Boolean(data && typeof data === 'object' && 'jointNames' in data && Array.isArray((data as Record<string, unknown>).jointNames));
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const container = containerRef.current;
+    if (!container) return;
 
     // Scene
     const scene = new THREE.Scene();
@@ -147,7 +145,7 @@ export default function Motion3DViewer({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
-    containerRef.current.appendChild(renderer.domElement);
+    container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
     // Lighting — cinematic three-point setup
@@ -235,8 +233,8 @@ export default function Motion3DViewer({
       window.removeEventListener('mouseup', onMouseUp);
       canvas.removeEventListener('wheel', onWheel);
       renderer.dispose();
-      if (containerRef.current && renderer.domElement) {
-        containerRef.current.removeChild(renderer.domElement);
+      if (renderer.domElement) {
+        container.removeChild(renderer.domElement);
       }
     };
   }, [width, height, isPlaying, motionData]);
@@ -246,6 +244,7 @@ export default function Motion3DViewer({
       setTotalFrames(motionData.frames.length);
       createSkeleton();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionData]);
 
   const createSkeleton = () => {
@@ -304,7 +303,7 @@ export default function Motion3DViewer({
     const connections = mediaPipeFormat ? mediaPipeConnections : freemocapConnections;
     const scale = 2;
 
-    Object.entries(frame.joints as Record<string, AnyJoint>).forEach(([jointName, joint]) => {
+    Object.entries(frame.joints).forEach(([jointName, joint]) => {
       const jointMesh = skeletonRef.current?.getObjectByName(jointName);
       if (jointMesh instanceof THREE.Mesh) {
         jointMesh.position.set(joint.x * scale, -joint.y * scale + 1, joint.z * scale);
@@ -374,10 +373,9 @@ export default function Motion3DViewer({
     );
   }
 
-  const md = motionData as Partial<MotionCaptureData> & Partial<MotionCaptureResult>;
-  const fps = (md.fps || 0).toFixed(1);
-  const duration = ((md.duration_seconds ?? (md as any).durationSeconds) || 0).toFixed(1);
-  const sessionId = (md.session_id ?? (md as any).sessionId ?? 'unknown').toString().slice(0, 8);
+  const fps = ((motionData.fps || (motionData as Record<string, unknown>).fps) || 0).toFixed(1);
+  const duration = ((motionData.duration_seconds || (motionData as Record<string, unknown>).durationSeconds) || 0).toFixed(1);
+  const sessionId = String((motionData.session_id || (motionData as Record<string, unknown>).sessionId || 'unknown')).slice(0, 8);
 
   return (
     <div className="relative select-none" style={{ width, height }}>

@@ -85,7 +85,7 @@ export const VideoAnalyzer: React.FC<VideoAnalyzerProps> = ({
 
     await processFrame();
     onAnalysisComplete(frames, duration);
-  }, [videoUrl, mode, onAnalysisProgress, onAnalysisComplete]);
+  }, [mode, onAnalysisProgress, onAnalysisComplete]);
 
   useEffect(() => {
     runAnalysis();

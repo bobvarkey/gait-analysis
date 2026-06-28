@@ -66,6 +66,7 @@ export default function FreeMoCapProcessor({
     if (videoBlob && !isProcessing && !results) {
       handleProcess();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoBlob]);
 
   const handleProcess = async () => {

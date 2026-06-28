@@ -19,7 +19,7 @@ interface iPhoneRecorderProps {
   selectedPatient: Patient | null;
 }
 
-export default function iPhoneRecorder({ selectedPatient }: iPhoneRecorderProps) {
+export default function IPhoneRecorder({ selectedPatient }: iPhoneRecorderProps) {
   // State
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);

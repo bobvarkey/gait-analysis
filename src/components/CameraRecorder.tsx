@@ -22,10 +22,11 @@ export default function CameraRecorder({ onRecordingComplete, positioningGuideTy
   const [showContinuePrompt, setShowContinuePrompt] = useState(false);
 
   useEffect(() => {
-    startCamera();
+    const cleanup = startCamera();
     return () => {
       stopCamera();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facingMode]);
 
   useEffect(() => {

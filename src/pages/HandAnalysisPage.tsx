@@ -49,7 +49,7 @@ export const HandAnalysisPage: React.FC = () => {
     }
   }, []);
 
-  const handleAnalysisComplete = useCallback((frames: (HandFrame | any)[], duration: number) => {
+  const handleAnalysisComplete = useCallback((frames: unknown[], duration: number) => {
     const handFrames = frames as HandFrame[];
     const metrics = analyzeMovement(handFrames, duration);
     
