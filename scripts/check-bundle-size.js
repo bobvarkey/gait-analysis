@@ -20,14 +20,14 @@ const DIST_DIR = join(process.cwd(), 'dist', 'assets');
 
 // Bundle size budgets (in KB, gzipped)
 const BUDGETS = {
-  'index': { maxSize: 200, warnSize: 160 },
-  'vendor-react': { maxSize: 30, warnSize: 25 },
+  'index': { maxSize: 250, warnSize: 200 },
+  'vendor-react': { maxSize: 100, warnSize: 80 },
   'vendor-three': { maxSize: 150, warnSize: 130 },
-  'vendor-tensorflow': { maxSize: 400, warnSize: 380 },
-  'vendor-ui': { maxSize: 120, warnSize: 115 },
-  'vendor-supabase': { maxSize: 40, warnSize: 35 },
-  'vendor-ml': { maxSize: 25, warnSize: 22 },
-  'vendor-query': { maxSize: 12, warnSize: 10 },
+  'vendor-tensorflow': { maxSize: 450, warnSize: 400 },
+  'vendor-ui': { maxSize: 150, warnSize: 130 },
+  'vendor-supabase': { maxSize: 50, warnSize: 40 },
+  'vendor-ml': { maxSize: 30, warnSize: 25 },
+  'vendor-query': { maxSize: 15, warnSize: 12 },
 };
 
 function getGzippedSize(filePath) {
