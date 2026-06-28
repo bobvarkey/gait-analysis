@@ -10,9 +10,9 @@ import {
   freemocapApi,
   FreeMoCapSession,
   MotionCaptureData,
-  GaitMetrics,
+  GaitMetrics3D,
   ProcessingOptions,
-} from '../services/freemococapApi';
+} from '../services/freemocapApi';
 
 interface UseFreeMoCapState {
   isProcessing: boolean;
@@ -20,7 +20,7 @@ interface UseFreeMoCapState {
   error: string | null;
   session: FreeMoCapSession | null;
   results: MotionCaptureData | null;
-  gaitMetrics: GaitMetrics | null;
+  gaitMetrics: GaitMetrics3D | null;
   progress: number;
 }
 
@@ -46,7 +46,7 @@ export function useFreeMoCap(): UseFreeMoCapReturn {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<FreeMoCapSession | null>(null);
   const [results, setResults] = useState<MotionCaptureData | null>(null);
-  const [gaitMetrics, setGaitMetrics] = useState<GaitMetrics | null>(null);
+  const [gaitMetrics, setGaitMetrics] = useState<GaitMetrics3D | null>(null);
   const [progress, setProgress] = useState(0);
 
   // Refs for polling

@@ -83,7 +83,7 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
   }, [mode, isRecording]);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     if (isRecording) {
       interval = setInterval(() => {
         setRecordingTime(prev => prev + 1);

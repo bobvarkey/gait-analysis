@@ -11,7 +11,8 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Camera, Square, Play, Pause, Save, User, Activity, RotateCcw } from 'lucide-react';
 import { mediaPipeProcessor, MotionCaptureResult, GaitMetrics3D } from '../services/mediapipeProcessor';
-import { localStorage, Patient } from '../services/localStorage';
+import { localStorage } from '../services/localStorage';
+import { Patient } from '../types';
 import Motion3DViewer from './Motion3DViewer';
 
 interface iPhoneRecorderProps {
