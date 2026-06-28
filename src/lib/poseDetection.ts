@@ -1,14 +1,35 @@
-import * as tf from '@tensorflow/tfjs';
-import * as poseDetection from '@tensorflow-models/pose-detection';
+// Lazy-load TensorFlow to reduce initial bundle size
+// This module dynamically imports TensorFlow only when needed
 
-let detector: poseDetection.PoseDetector | null = null;
+let tfPromise: Promise<typeof import('@tensorflow/tfjs')> | null = null;
+let poseDetectionPromise: Promise<typeof import('@tensorflow-models/pose-detection')> | null = null;
+let detector: import('@tensorflow-models/pose-detection').PoseDetector | null = null;
 
-export async function initializePoseDetector(): Promise<poseDetection.PoseDetector> {
+async function loadTensorFlow() {
+  if (!tfPromise) {
+    tfPromise = import('@tensorflow/tfjs');
+  }
+  return tfPromise;
+}
+
+async function loadPoseDetection() {
+  if (!poseDetectionPromise) {
+    poseDetectionPromise = import('@tensorflow-models/pose-detection');
+  }
+  return poseDetectionPromise;
+}
+
+export async function initializePoseDetector(): Promise<import('@tensorflow-models/pose-detection').PoseDetector> {
+  const [tf, poseDetection] = await Promise.all([
+    loadTensorFlow(),
+    loadPoseDetection(),
+  ]);
+
   await tf.ready();
-  
+
   if (detector) return detector;
 
-  const detectorConfig: poseDetection.MoveNetModelConfig = {
+  const detectorConfig: import('@tensorflow-models/pose-detection').MoveNetModelConfig = {
     modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
     enableSmoothing: true,
     minPoseScore: 0.3,
@@ -24,7 +45,7 @@ export async function initializePoseDetector(): Promise<poseDetection.PoseDetect
 
 export async function detectPose(
   video: HTMLVideoElement | HTMLCanvasElement
-): Promise<poseDetection.Pose[]> {
+): Promise<import('@tensorflow-models/pose-detection').Pose[]> {
   if (!detector) {
     detector = await initializePoseDetector();
   }
@@ -34,9 +55,9 @@ export async function detectPose(
 }
 
 export function getKeypoint(
-  pose: poseDetection.Pose,
+  pose: import('@tensorflow-models/pose-detection').Pose,
   name: string
-): poseDetection.Keypoint | undefined {
+): import('@tensorflow-models/pose-detection').Keypoint | undefined {
   return pose.keypoints.find((kp) => kp.name === name);
 }
 
@@ -58,73 +79,80 @@ export function calculateAngle(
     Math.atan2(point3.y - point2.y, point3.x - point2.x) -
     Math.atan2(point1.y - point2.y, point1.x - point2.x);
   let angle = Math.abs((radians * 180) / Math.PI);
-  if (angle > 180) angle = 360 - angle;
+
+  if (angle > 180) {
+    angle = 360 - angle;
+  }
+
   return angle;
 }
 
 export interface GaitFrame {
   timestamp: number;
-  leftAnkle: { x: number; y: number } | null;
-  rightAnkle: { x: number; y: number } | null;
-  leftKnee: { x: number; y: number } | null;
-  rightKnee: { x: number; y: number } | null;
-  leftHip: { x: number; y: number } | null;
-  rightHip: { x: number; y: number } | null;
-  nose: { x: number; y: number } | null;
+  leftAnkle: { x: number; y: number; score: number };
+  rightAnkle: { x: number; y: number; score: number };
+  leftKnee: { x: number; y: number; score: number };
+  rightKnee: { x: number; y: number; score: number };
+  leftHip: { x: number; y: number; score: number };
+  rightHip: { x: number; y: number; score: number };
+  leftShoulder: { x: number; y: number; score: number };
+  rightShoulder: { x: number; y: number; score: number };
 }
 
 export interface HandFrame {
   timestamp: number;
-  leftWrist: { x: number; y: number } | null;
-  rightWrist: { x: number; y: number } | null;
-  leftElbow: { x: number; y: number } | null;
-  rightElbow: { x: number; y: number } | null;
-  leftShoulder: { x: number; y: number } | null;
-  rightShoulder: { x: number; y: number } | null;
+  leftWrist: { x: number; y: number; score: number };
+  rightWrist: { x: number; y: number; score: number };
+  leftElbow: { x: number; y: number; score: number };
+  rightElbow: { x: number; y: number; score: number };
+  leftShoulder: { x: number; y: number; score: number };
+  rightShoulder: { x: number; y: number; score: number };
 }
 
 export function extractGaitFrame(
-  pose: poseDetection.Pose,
+  pose: import('@tensorflow-models/pose-detection').Pose,
   timestamp: number
 ): GaitFrame {
-  const leftAnkle = getKeypoint(pose, 'left_ankle');
-  const rightAnkle = getKeypoint(pose, 'right_ankle');
-  const leftKnee = getKeypoint(pose, 'left_knee');
-  const rightKnee = getKeypoint(pose, 'right_knee');
-  const leftHip = getKeypoint(pose, 'left_hip');
-  const rightHip = getKeypoint(pose, 'right_hip');
-  const nose = getKeypoint(pose, 'nose');
+  const leftAnkle = getKeypoint(pose, 'left_ankle')!;
+  const rightAnkle = getKeypoint(pose, 'right_ankle')!;
+  const leftKnee = getKeypoint(pose, 'left_knee')!;
+  const rightKnee = getKeypoint(pose, 'right_knee')!;
+  const leftHip = getKeypoint(pose, 'left_hip')!;
+  const rightHip = getKeypoint(pose, 'right_hip')!;
+  const leftShoulder = getKeypoint(pose, 'left_shoulder')!;
+  const rightShoulder = getKeypoint(pose, 'right_shoulder')!;
 
   return {
     timestamp,
-    leftAnkle: leftAnkle && leftAnkle.score! > 0.3 ? { x: leftAnkle.x, y: leftAnkle.y } : null,
-    rightAnkle: rightAnkle && rightAnkle.score! > 0.3 ? { x: rightAnkle.x, y: rightAnkle.y } : null,
-    leftKnee: leftKnee && leftKnee.score! > 0.3 ? { x: leftKnee.x, y: leftKnee.y } : null,
-    rightKnee: rightKnee && rightKnee.score! > 0.3 ? { x: rightKnee.x, y: rightKnee.y } : null,
-    leftHip: leftHip && leftHip.score! > 0.3 ? { x: leftHip.x, y: leftHip.y } : null,
-    rightHip: rightHip && rightHip.score! > 0.3 ? { x: rightHip.x, y: rightHip.y } : null,
-    nose: nose && nose.score! > 0.3 ? { x: nose.x, y: nose.y } : null,
+    leftAnkle: { x: leftAnkle.x, y: leftAnkle.y, score: leftAnkle.score ?? 0 },
+    rightAnkle: { x: rightAnkle.x, y: rightAnkle.y, score: rightAnkle.score ?? 0 },
+    leftKnee: { x: leftKnee.x, y: leftKnee.y, score: leftKnee.score ?? 0 },
+    rightKnee: { x: rightKnee.x, y: rightKnee.y, score: rightKnee.score ?? 0 },
+    leftHip: { x: leftHip.x, y: leftHip.y, score: leftHip.score ?? 0 },
+    rightHip: { x: rightHip.x, y: rightHip.y, score: rightHip.score ?? 0 },
+    leftShoulder: { x: leftShoulder.x, y: leftShoulder.y, score: leftShoulder.score ?? 0 },
+    rightShoulder: { x: rightShoulder.x, y: rightShoulder.y, score: rightShoulder.score ?? 0 },
   };
 }
 
 export function extractHandFrame(
-  pose: poseDetection.Pose,
+  pose: import('@tensorflow-models/pose-detection').Pose,
   timestamp: number
 ): HandFrame {
-  const leftWrist = getKeypoint(pose, 'left_wrist');
-  const rightWrist = getKeypoint(pose, 'right_wrist');
-  const leftElbow = getKeypoint(pose, 'left_elbow');
-  const rightElbow = getKeypoint(pose, 'right_elbow');
-  const leftShoulder = getKeypoint(pose, 'left_shoulder');
-  const rightShoulder = getKeypoint(pose, 'right_shoulder');
+  const leftWrist = getKeypoint(pose, 'left_wrist')!;
+  const rightWrist = getKeypoint(pose, 'right_wrist')!;
+  const leftElbow = getKeypoint(pose, 'left_elbow')!;
+  const rightElbow = getKeypoint(pose, 'right_elbow')!;
+  const leftShoulder = getKeypoint(pose, 'left_shoulder')!;
+  const rightShoulder = getKeypoint(pose, 'right_shoulder')!;
 
   return {
     timestamp,
-    leftWrist: leftWrist && leftWrist.score! > 0.3 ? { x: leftWrist.x, y: leftWrist.y } : null,
-    rightWrist: rightWrist && rightWrist.score! > 0.3 ? { x: rightWrist.x, y: rightWrist.y } : null,
-    leftElbow: leftElbow && leftElbow.score! > 0.3 ? { x: leftElbow.x, y: leftElbow.y } : null,
-    rightElbow: rightElbow && rightElbow.score! > 0.3 ? { x: rightElbow.x, y: rightElbow.y } : null,
-    leftShoulder: leftShoulder && leftShoulder.score! > 0.3 ? { x: leftShoulder.x, y: leftShoulder.y } : null,
-    rightShoulder: rightShoulder && rightShoulder.score! > 0.3 ? { x: rightShoulder.x, y: rightShoulder.y } : null,
+    leftWrist: { x: leftWrist.x, y: leftWrist.y, score: leftWrist.score ?? 0 },
+    rightWrist: { x: rightWrist.x, y: rightWrist.y, score: rightWrist.score ?? 0 },
+    leftElbow: { x: leftElbow.x, y: leftElbow.y, score: leftElbow.score ?? 0 },
+    rightElbow: { x: rightElbow.x, y: rightElbow.y, score: rightElbow.score ?? 0 },
+    leftShoulder: { x: leftShoulder.x, y: leftShoulder.y, score: leftShoulder.score ?? 0 },
+    rightShoulder: { x: rightShoulder.x, y: rightShoulder.y, score: rightShoulder.score ?? 0 },
   };
 }

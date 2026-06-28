@@ -9,11 +9,14 @@
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { lazy, Suspense } from 'react';
 import { Camera, Square, Play, Pause, Save, User, Activity, RotateCcw } from 'lucide-react';
 import { mediaPipeProcessor, MotionCaptureResult, GaitMetrics3D } from '../services/mediapipeProcessor';
 import { localStorage } from '../services/localStorage';
 import { Patient } from '../types';
-import Motion3DViewer from './Motion3DViewer';
+
+// Lazy load the heavy 3D viewer (Three.js)
+const Motion3DViewer = lazy(() => import('./Motion3DViewer'));
 
 interface iPhoneRecorderProps {
   selectedPatient: Patient | null;
@@ -215,12 +218,14 @@ export default function IPhoneRecorder({ selectedPatient }: iPhoneRecorderProps)
           {activeTab === '3d' && (
             <div className="space-y-4">
               <div className="aspect-square bg-gray-900 rounded-xl overflow-hidden">
-                <Motion3DViewer
-                  motionData={result}
-                  width={340}
-                  height={340}
-                  autoPlay={true}
-                />
+                <Suspense fallback={<div className="w-full h-full flex items-center justify-center text-gray-400">Loading 3D viewer...</div>}>
+                  <Motion3DViewer
+                    motionData={result}
+                    width={340}
+                    height={340}
+                    autoPlay={true}
+                  />
+                </Suspense>
               </div>
               <p className="text-sm text-gray-600 text-center">
                 Interactive 3D skeleton playback</p>
