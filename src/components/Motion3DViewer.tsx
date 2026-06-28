@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { motion } from '../services/freemocapApi';
 import { MotionCaptureResult } from '../services/mediapipeProcessor';
+import { Download, FileJson, FileSpreadsheet, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface Motion3DViewerProps {
   motionData: motion.MotionCaptureData | MotionCaptureResult | null;
   width?: number;
   height?: number;
   autoPlay?: boolean;
+  showExport?: boolean;
+  onExport?: (format: 'json' | 'csv') => void;
 }
 
 // Anatomical color zones for joints
@@ -36,7 +39,6 @@ const JOINT_COLORS: Record<string, number> = {
   leftFootIndex: 0xc0edd6, rightFootIndex: 0xc0edd6,
 };
 
-// Bone segment color (dim teal-silver)
 const BONE_COLOR = 0x8ab4c8;
 const DEFAULT_JOINT_COLOR = 0xc8d8e8;
 
@@ -83,6 +85,8 @@ export default function Motion3DViewer({
   width = 800,
   height = 600,
   autoPlay = true,
+  showExport = true,
+  onExport,
 }: Motion3DViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -94,17 +98,74 @@ export default function Motion3DViewer({
   const isDraggingRef = useRef(false);
   const lastMouseRef = useRef({ x: 0, y: 0 });
   const orbitRef = useRef({ theta: 0, phi: Math.PI / 4, radius: 3.5 });
+  const lastFrameTimeRef = useRef(0);
+  const targetFrameTimeRef = useRef(1000 / 30); // 30 FPS default
 
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [totalFrames, setTotalFrames] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
   const isMediaPipeFormat = (data: unknown): boolean =>
     Boolean(data && typeof data === 'object' && 'jointNames' in data && Array.isArray((data as Record<string, unknown>).jointNames));
 
+  // Export functions
+  const exportAsJSON = useCallback(() => {
+    if (!motionData) return;
+    
+    const json = JSON.stringify(motionData, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const sessionId = String((motionData as Record<string, unknown>).session_id || (motionData as Record<string, unknown>).sessionId || 'motion');
+    a.download = `motion-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onExport?.('json');
+  }, [motionData, onExport]);
+
+  const exportAsCSV = useCallback(() => {
+    if (!motionData || !motionData.frames.length) return;
+
+    const mediaPipe = isMediaPipeFormat(motionData);
+    const jointNames = mediaPipe 
+      ? (motionData as Record<string, unknown>).jointNames as string[]
+      : Object.keys(motionData.frames[0].joints);
+    
+    // Build CSV header
+    const headers = ['frame', 'timestamp', ...jointNames.flatMap(j => [`${j}_x`, `${j}_y`, `${j}_z`, `${j}_confidence`])];
+    
+    // Build CSV rows
+    const rows = motionData.frames.map((frame, idx) => {
+      const timestamp = frame.timestamp || (idx / ((motionData as Record<string, unknown>).fps || 30));
+      const joints = jointNames.map(jointName => {
+        const joint = frame.joints[jointName];
+        if (!joint) return ['0', '0', '0', '0'];
+        const confidence = 'confidence' in joint ? joint.confidence : (joint as { visibility?: number }).visibility || 0;
+        return [joint.x.toFixed(4), joint.y.toFixed(4), joint.z.toFixed(4), confidence.toFixed(4)];
+      }).flat();
+      return [idx.toString(), timestamp.toFixed(3), ...joints];
+    });
+
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const sessionId = String((motionData as Record<string, unknown>).session_id || (motionData as Record<string, unknown>).sessionId || 'motion');
+    a.download = `motion-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onExport?.('csv');
+  }, [motionData, onExport]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    setIsLoading(true);
 
     // Scene
     const scene = new THREE.Scene();
@@ -112,12 +173,12 @@ export default function Motion3DViewer({
     scene.fog = new THREE.FogExp2(0x0a0f1a, 0.06);
     sceneRef.current = scene;
 
-    // Subtle grid — barely visible
+    // Grid
     const gridHelper = new THREE.GridHelper(12, 24, 0x1a2a3a, 0x111d2a);
     gridHelper.position.y = -0.01;
     scene.add(gridHelper);
 
-    // Ground reflection plane
+    // Ground plane
     const planeGeo = new THREE.PlaneGeometry(12, 12);
     const planeMat = new THREE.MeshStandardMaterial({
       color: 0x0d1520,
@@ -148,7 +209,7 @@ export default function Motion3DViewer({
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
-    // Lighting — cinematic three-point setup
+    // Lighting
     const ambientLight = new THREE.AmbientLight(0x1a2a3a, 1.2);
     scene.add(ambientLight);
 
@@ -168,7 +229,6 @@ export default function Motion3DViewer({
     rimLight.position.set(0, 2, -5);
     scene.add(rimLight);
 
-    // Point light at skeleton center for glow
     const pointLight = new THREE.PointLight(0x3a6080, 2.0, 5);
     pointLight.position.set(0, 1, 0);
     scene.add(pointLight);
@@ -178,9 +238,8 @@ export default function Motion3DViewer({
     scene.add(skeletonGroup);
     skeletonRef.current = skeletonGroup;
 
-    // Mouse orbit controls
+    // Mouse controls
     const canvas = renderer.domElement;
-
     const onMouseDown = (e: MouseEvent) => {
       isDraggingRef.current = true;
       lastMouseRef.current = { x: e.clientX, y: e.clientY };
@@ -203,11 +262,12 @@ export default function Motion3DViewer({
     window.addEventListener('mouseup', onMouseUp);
     canvas.addEventListener('wheel', onWheel, { passive: true });
 
+    setIsLoading(false);
+
     // Animation loop
-    const animate = () => {
+    const animate = (time: number) => {
       animationRef.current = requestAnimationFrame(animate);
 
-      // Orbit camera
       const { theta, phi, radius } = orbitRef.current;
       camera.position.set(
         radius * Math.sin(phi) * Math.sin(theta),
@@ -217,14 +277,18 @@ export default function Motion3DViewer({
       camera.lookAt(0, 0.8, 0);
 
       if (isPlaying && motionData && motionData.frames.length > 0) {
-        updateSkeleton();
-        frameIndexRef.current = (frameIndexRef.current + 1) % motionData.frames.length;
-        setCurrentFrame(frameIndexRef.current);
+        const frameInterval = targetFrameTimeRef.current / playbackSpeed;
+        if (time - lastFrameTimeRef.current >= frameInterval) {
+          updateSkeleton();
+          frameIndexRef.current = (frameIndexRef.current + 1) % motionData.frames.length;
+          setCurrentFrame(frameIndexRef.current);
+          lastFrameTimeRef.current = time;
+        }
       }
 
       renderer.render(scene, camera);
     };
-    animate();
+    animate(0);
 
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
@@ -237,12 +301,14 @@ export default function Motion3DViewer({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [width, height, isPlaying, motionData]);
+  }, [width, height, motionData, isPlaying, playbackSpeed]);
 
   useEffect(() => {
     if (motionData) {
       setTotalFrames(motionData.frames.length);
       createSkeleton();
+      frameIndexRef.current = 0;
+      setCurrentFrame(0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionData]);
@@ -280,7 +346,6 @@ export default function Motion3DViewer({
         }
       });
 
-      // Bone as a thin cylinder updated each frame via geometry
       const boneGeo = new THREE.BufferGeometry();
       const boneMat = new THREE.LineBasicMaterial({
         color: BONE_COLOR,
@@ -299,10 +364,7 @@ export default function Motion3DViewer({
     const frame = motionData.frames[frameIndexRef.current];
     if (!frame) return;
 
-    const mediaPipeFormat = isMediaPipeFormat(motionData);
-    const connections = mediaPipeFormat ? mediaPipeConnections : freemocapConnections;
     const scale = 2;
-
     Object.entries(frame.joints).forEach(([jointName, joint]) => {
       const jointMesh = skeletonRef.current?.getObjectByName(jointName);
       if (jointMesh instanceof THREE.Mesh) {
@@ -328,6 +390,7 @@ export default function Motion3DViewer({
       }
     });
 
+    const connections = isMediaPipeFormat(motionData) ? mediaPipeConnections : freemocapConnections;
     connections.forEach(([parentJoint, childJoint]) => {
       const parentMesh = skeletonRef.current?.getObjectByName(parentJoint);
       const childMesh = skeletonRef.current?.getObjectByName(childJoint);
@@ -352,6 +415,22 @@ export default function Motion3DViewer({
     updateSkeleton();
   };
 
+  const handleStepBackward = () => {
+    if (!motionData) return;
+    frameIndexRef.current = Math.max(0, frameIndexRef.current - 1);
+    setCurrentFrame(frameIndexRef.current);
+    setIsPlaying(false);
+    updateSkeleton();
+  };
+
+  const handleStepForward = () => {
+    if (!motionData) return;
+    frameIndexRef.current = Math.min(motionData.frames.length - 1, frameIndexRef.current + 1);
+    setCurrentFrame(frameIndexRef.current);
+    setIsPlaying(false);
+    updateSkeleton();
+  };
+
   const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newFrame = parseInt(e.target.value);
     frameIndexRef.current = newFrame;
@@ -359,16 +438,60 @@ export default function Motion3DViewer({
     updateSkeleton();
   };
 
+  const handleSpeedChange = (speed: number) => {
+    setPlaybackSpeed(speed);
+    targetFrameTimeRef.current = 1000 / (30 * speed);
+  };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div
+        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
+        style={{ width, height }}
+      >
+        <div className="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-4" />
+        <p className="text-slate-400 text-sm">Loading 3D viewer...</p>
+      </div>
+    );
+  }
+
+  // Empty state
   if (!motionData) {
     return (
       <div
         className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
         style={{ width, height }}
       >
-        <div className="w-16 h-16 rounded-full border border-slate-700 flex items-center justify-center mb-3">
-          <div className="w-8 h-8 rounded-full border border-slate-600" />
+        <div className="w-20 h-20 rounded-full border-2 border-slate-700 flex items-center justify-center mb-4">
+          <svg className="w-10 h-10 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
         </div>
-        <p className="text-slate-500 text-sm tracking-wide">No motion data</p>
+        <p className="text-slate-400 text-lg font-medium mb-2">No Motion Data</p>
+        <p className="text-slate-500 text-sm text-center max-w-xs">
+          Record a motion session to view the 3D skeleton visualization
+        </p>
+      </div>
+    );
+  }
+
+  // Error state - no frames
+  if (motionData && (!motionData.frames || motionData.frames.length === 0)) {
+    return (
+      <div
+        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
+        style={{ width, height }}
+      >
+        <div className="w-20 h-20 rounded-full border-2 border-yellow-600/50 flex items-center justify-center mb-4">
+          <svg className="w-10 h-10 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <p className="text-slate-300 text-lg font-medium mb-2">Empty Recording</p>
+        <p className="text-slate-500 text-sm text-center max-w-xs">
+          Motion data was captured but contains no frames. Try recording again.
+        </p>
       </div>
     );
   }
@@ -390,8 +513,30 @@ export default function Motion3DViewer({
         <p><span className="text-slate-500">Duration</span> <span>{duration}s</span></p>
       </div>
 
+      {/* Export buttons */}
+      {showExport && (
+        <div className="absolute top-4 right-4 flex gap-2">
+          <button
+            onClick={exportAsJSON}
+            className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md border border-white/10 hover:bg-white/10 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            title="Export as JSON"
+          >
+            <FileJson className="w-3.5 h-3.5" />
+            JSON
+          </button>
+          <button
+            onClick={exportAsCSV}
+            className="flex items-center gap-1.5 bg-black/40 backdrop-blur-md border border-white/10 hover:bg-white/10 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            title="Export as CSV"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            CSV
+          </button>
+        </div>
+      )}
+
       {/* Drag hint */}
-      <div className="absolute top-4 right-4 bg-black/30 backdrop-blur-md border border-white/8 rounded-lg px-3 py-1.5 text-[10px] text-slate-500 tracking-wide">
+      <div className="absolute top-16 right-4 bg-black/30 backdrop-blur-md border border-white/8 rounded-lg px-3 py-1.5 text-[10px] text-slate-500 tracking-wide">
         Drag to orbit · Scroll to zoom
       </div>
 
@@ -405,50 +550,90 @@ export default function Motion3DViewer({
             max={Math.max(0, totalFrames - 1)}
             value={currentFrame}
             onChange={handleSliderChange}
-            className="w-full h-1 rounded-full appearance-none cursor-pointer"
+            className="w-full h-1.5 rounded-full appearance-none cursor-pointer bg-slate-700"
             style={{
               background: `linear-gradient(to right, #5ba4cf ${totalFrames > 0 ? (currentFrame / (totalFrames - 1)) * 100 : 0}%, #1e3040 0%)`,
             }}
           />
           <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-            <span>{currentFrame + 1}</span>
-            <span>{totalFrames}</span>
+            <span>Frame {currentFrame + 1}</span>
+            <span>{totalFrames} frames</span>
           </div>
         </div>
 
-        {/* Buttons */}
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={handlePlayPause}
-            className="flex items-center space-x-2 bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-          >
-            {isPlaying ? (
-              <>
-                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                  <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
-                </svg>
-                <span>Pause</span>
-              </>
-            ) : (
-              <>
-                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                  <polygon points="5,3 19,12 5,21" />
-                </svg>
-                <span>Play</span>
-              </>
-            )}
-          </button>
+        {/* Playback controls */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            {/* Step backward */}
+            <button
+              onClick={handleStepBackward}
+              className="flex items-center justify-center w-8 h-8 bg-slate-800/60 hover:bg-slate-700/60 border border-white/8 text-slate-300 rounded-lg transition-colors"
+              title="Step backward"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
 
-          <button
-            onClick={handleReset}
-            className="flex items-center space-x-2 bg-slate-800/60 hover:bg-slate-700/60 border border-white/8 text-slate-300 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-            <span>Reset</span>
-          </button>
+            {/* Play/Pause */}
+            <button
+              onClick={handlePlayPause}
+              className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+            >
+              {isPlaying ? (
+                <>
+                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
+                  </svg>
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                    <polygon points="5,3 19,12 5,21" />
+                  </svg>
+                  <span>Play</span>
+                </>
+              )}
+            </button>
+
+            {/* Step forward */}
+            <button
+              onClick={handleStepForward}
+              className="flex items-center justify-center w-8 h-8 bg-slate-800/60 hover:bg-slate-700/60 border border-white/8 text-slate-300 rounded-lg transition-colors"
+              title="Step forward"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+
+            {/* Reset */}
+            <button
+              onClick={handleReset}
+              className="flex items-center space-x-1.5 bg-slate-800/60 hover:bg-slate-700/60 border border-white/8 text-slate-300 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              <span>Reset</span>
+            </button>
+          </div>
+
+          {/* Speed control */}
+          <div className="flex items-center space-x-1 bg-slate-800/40 rounded-lg px-2 py-1">
+            <span className="text-[10px] text-slate-400 mr-1">Speed:</span>
+            {[0.5, 1, 1.5, 2].map((speed) => (
+              <button
+                key={speed}
+                onClick={() => handleSpeedChange(speed)}
+                className={`px-2 py-0.5 rounded text-xs font-medium transition-colors ${
+                  playbackSpeed === speed
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                {speed}x
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
