@@ -5,12 +5,14 @@ import CameraRecorder from '../components/CameraRecorder';
 import AnalysisResults from '../components/AnalysisResults';
 import Motion3DViewer from '../components/Motion3DViewer';
 import SessionSelector from '../components/SessionSelector';
+import GaitMetricsSummary from '../components/GaitMetricsSummary';
 import { analyzeGaitRecording } from '../utils/analysis';
 import { AnalysisResults as AnalysisResultsType } from '../types';
 import { generateGaitMotion, parseMotionDataFile } from '../utils/sampleMotionData';
-import { MotionCaptureResult } from '../services/mediapipeProcessor';
+import { MotionCaptureResult, GaitMetrics3D } from '../services/mediapipeProcessor';
 import { AnalysisRecord, localStorage } from '../services/localStorage';
-import { Loader2, Upload, Play, Camera, History, AlertCircle } from 'lucide-react';
+import { generatePDFReport } from '../utils/pdfReport';
+import { Loader2, Upload, Play, Camera, History, AlertCircle, FileDown } from 'lucide-react';
 
 interface GaitAnalysisProps {
   selectedPatient: Patient | null;
@@ -21,6 +23,7 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [motionData, setMotionData] = useState<MotionCaptureResult | null>(null);
+  const [gaitMetrics, setGaitMetrics] = useState<GaitMetrics3D | null>(null);
   const [isLoadingSample, setIsLoadingSample] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
@@ -59,6 +62,7 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
     setAnalysisResults(null);
     setRecordingDuration(0);
     setMotionData(null);
+    setGaitMetrics(null);
     setSelectedSessionId(null);
     setSessionError(null);
     setActiveView('record');
@@ -78,8 +82,22 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
       swayAmplitude: 0.03,
       armSwing: 0.12,
     });
+
+    // Generate sample gait metrics
+    const sampleMetrics: GaitMetrics3D = {
+      strideLength: 0.65 + Math.random() * 0.1,
+      stepWidth: 0.12 + Math.random() * 0.02,
+      cadence: 95 + Math.random() * 20,
+      velocity: 1.1 + Math.random() * 0.3,
+      stepCount: Math.round(5 * 30 / 2), // Approximate steps based on duration
+      symmetry: 85 + Math.random() * 10,
+      leftSwing: 0.35 + Math.random() * 0.05,
+      rightSwing: 0.35 + Math.random() * 0.05,
+      doubleSupport: 0.20 + Math.random() * 0.05,
+    };
     
     setMotionData(sampleData);
+    setGaitMetrics(sampleMetrics);
     setSelectedSessionId(null);
     setIsLoadingSample(false);
   }, []);
@@ -112,8 +130,8 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
     setActiveView('3d');
     
     try {
-      // The session already has motion data stored
       setMotionData(session.motionData);
+      setGaitMetrics(session.gaitMetrics);
     } catch (err) {
       console.error('Failed to load session:', err);
       setSessionError('Failed to load session data. The session may be corrupted.');
@@ -121,6 +139,25 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
     
     setIsLoadingSession(false);
   }, []);
+
+  const handleExportPDF = useCallback(async () => {
+    if (!analysisResults && !gaitMetrics) return;
+
+    try {
+      await generatePDFReport({
+        patientName: selectedPatient?.name,
+        patientId: selectedPatient?.medical_record_number,
+        sessionDate: new Date().toLocaleString(),
+        duration: recordingDuration,
+        type: 'gait',
+        results: analysisResults || {},
+        sessionId: motionData?.sessionId || selectedSessionId || undefined,
+      });
+    } catch (err) {
+      console.error('Failed to generate PDF:', err);
+      alert('Failed to generate PDF report. Please try again.');
+    }
+  }, [analysisResults, gaitMetrics, selectedPatient, recordingDuration, motionData, selectedSessionId]);
 
   if (isAnalyzing) {
     return (
@@ -184,7 +221,7 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
               3D View
             </button>
           )}
-          {analysisResults && (
+          {(analysisResults || gaitMetrics) && (
             <button
               onClick={() => setActiveView('results')}
               className={`flex items-center gap-2 flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${
@@ -279,43 +316,77 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
 
       {/* 3D View */}
       {activeView === '3d' && (
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">3D Motion Playback</h3>
-          <Motion3DViewer
-            motionData={motionData}
-            width={800}
-            height={500}
-            autoPlay={true}
-            isLoading={isLoadingSample || isUploading || isLoadingSession}
-          />
-          {motionData && !isLoadingSample && !isUploading && !isLoadingSession && (
-            <div className="mt-4 flex gap-3">
-              <button
-                onClick={handleLoadSampleData}
-                className="flex items-center gap-2 bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors"
-              >
-                <Play className="w-4 h-4" />
-                New Sample
-              </button>
-              <label className="flex items-center gap-2 bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors cursor-pointer">
-                <Upload className="w-4 h-4" />
-                Upload File
-                <input
-                  type="file"
-                  accept=".json,.csv"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-              </label>
-            </div>
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl shadow-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">3D Motion Playback</h3>
+            <Motion3DViewer
+              motionData={motionData}
+              width={800}
+              height={500}
+              autoPlay={true}
+              isLoading={isLoadingSample || isUploading || isLoadingSession}
+            />
+            {motionData && !isLoadingSample && !isUploading && !isLoadingSession && (
+              <div className="mt-4 flex gap-3">
+                <button
+                  onClick={handleLoadSampleData}
+                  className="flex items-center gap-2 bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors"
+                >
+                  <Play className="w-4 h-4" />
+                  New Sample
+                </button>
+                <label className="flex items-center gap-2 bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 transition-colors cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  Upload File
+                  <input
+                    type="file"
+                    accept=".json,.csv"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Gait Metrics Summary */}
+          {gaitMetrics && (
+            <GaitMetricsSummary
+              metrics={gaitMetrics}
+              duration={motionData?.duration_seconds || 5}
+            />
           )}
         </div>
       )}
 
       {/* Results view */}
-      {activeView === 'results' && analysisResults && (
+      {activeView === 'results' && (analysisResults || gaitMetrics) && (
         <div className="space-y-6">
-          <AnalysisResults results={analysisResults} duration={recordingDuration} type="gait" />
+          {/* Export button */}
+          <div className="flex justify-end">
+            <button
+              onClick={handleExportPDF}
+              className="flex items-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-700 transition-colors"
+            >
+              <FileDown className="w-5 h-5" />
+              Export PDF Report
+            </button>
+          </div>
+
+          {/* Gait Metrics Summary */}
+          {gaitMetrics && (
+            <GaitMetricsSummary
+              metrics={gaitMetrics}
+              duration={recordingDuration}
+            />
+          )}
+
+          {/* Analysis Results */}
+          {analysisResults && (
+            <AnalysisResults results={analysisResults} duration={recordingDuration} type="gait" />
+          )}
+
+          {/* Action buttons */}
           <div className="flex justify-center gap-3">
             <button
               onClick={handleNewRecording}

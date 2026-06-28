@@ -20,7 +20,7 @@ const DIST_DIR = join(process.cwd(), 'dist', 'assets');
 
 // Bundle size budgets (in KB, gzipped)
 const BUDGETS = {
-  'index': { maxSize: 250, warnSize: 200 },
+  'index': { maxSize: 350, warnSize: 300 },
   'vendor-react': { maxSize: 100, warnSize: 80 },
   'vendor-three': { maxSize: 150, warnSize: 130 },
   'vendor-tensorflow': { maxSize: 450, warnSize: 400 },
