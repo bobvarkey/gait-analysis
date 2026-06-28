@@ -14,7 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      patients: {
+        Row: {
+          clinician_id: string
+          created_at: string
+          dob: string | null
+          full_name: string
+          id: string
+          mrn: string | null
+          notes: string | null
+          sex: string | null
+          updated_at: string
+        }
+        Insert: {
+          clinician_id: string
+          created_at?: string
+          dob?: string | null
+          full_name: string
+          id?: string
+          mrn?: string | null
+          notes?: string | null
+          sex?: string | null
+          updated_at?: string
+        }
+        Update: {
+          clinician_id?: string
+          created_at?: string
+          dob?: string | null
+          full_name?: string
+          id?: string
+          mrn?: string | null
+          notes?: string | null
+          sex?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      sessions: {
+        Row: {
+          clinician_id: string
+          created_at: string
+          duration_ms: number
+          frame_rate: number | null
+          height: number | null
+          id: string
+          metrics: Json | null
+          mime_type: string | null
+          notes: string | null
+          patient_id: string | null
+          size_bytes: number
+          status: string
+          task: string
+          type: string
+          updated_at: string
+          video_path: string | null
+          width: number | null
+        }
+        Insert: {
+          clinician_id: string
+          created_at?: string
+          duration_ms?: number
+          frame_rate?: number | null
+          height?: number | null
+          id?: string
+          metrics?: Json | null
+          mime_type?: string | null
+          notes?: string | null
+          patient_id?: string | null
+          size_bytes?: number
+          status?: string
+          task: string
+          type: string
+          updated_at?: string
+          video_path?: string | null
+          width?: number | null
+        }
+        Update: {
+          clinician_id?: string
+          created_at?: string
+          duration_ms?: number
+          frame_rate?: number | null
+          height?: number | null
+          id?: string
+          metrics?: Json | null
+          mime_type?: string | null
+          notes?: string | null
+          patient_id?: string | null
+          size_bytes?: number
+          status?: string
+          task?: string
+          type?: string
+          updated_at?: string
+          video_path?: string | null
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
