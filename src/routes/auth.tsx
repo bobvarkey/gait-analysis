@@ -134,6 +134,37 @@ function AuthPage() {
               {isSignUp ? "Already have an account? Sign in" : "Need an account? Sign up"}
             </button>
           </form>
+
+          <div className="mt-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <span className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">or</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-4 w-full"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const { error } = await supabase.auth.signInAnonymously();
+                if (error) throw error;
+                navigate({ to: "/dashboard" });
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : "Guest sign-in failed";
+                toast.error(msg);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Continue as guest
+          </Button>
+          <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+            No email required · data stays in this session
+          </p>
         </div>
       </div>
     </div>
