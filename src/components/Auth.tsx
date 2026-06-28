@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Activity, UserX } from 'lucide-react';
+import { Activity, UserX, AlertTriangle } from 'lucide-react';
 
 export default function Auth() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -9,7 +9,7 @@ export default function Auth() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [guestLoading, setGuestLoading] = useState(false);
-  const { signIn, signUp, signInAnonymously } = useAuth();
+  const { signIn, signUp, signInAnonymously, isConfigured } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +39,43 @@ export default function Auth() {
       setGuestLoading(false);
     }
   };
+
+  // Show warning if Supabase is not configured
+  if (!isConfigured) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+          <div className="flex items-center justify-center mb-6">
+            <Activity className="w-12 h-12 text-blue-600 mr-3" />
+            <h1 className="text-3xl font-bold text-gray-900">Movement Analysis</h1>
+          </div>
+
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <h3 className="font-medium text-yellow-800">Setup Required</h3>
+                <p className="text-sm text-yellow-700 mt-1">
+                  Supabase is not configured. To enable authentication and data persistence:
+                </p>
+                <ol className="text-sm text-yellow-700 mt-2 list-decimal list-inside space-y-1">
+                  <li>Create a Supabase project at <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" className="underline">supabase.com</a></li>
+                  <li>Copy your project URL and anon key from Settings → API</li>
+                  <li>Create a <code className="bg-yellow-100 px-1 rounded">.env</code> file in the project root</li>
+                  <li>Add: <code className="bg-yellow-100 px-1 rounded text-xs block mt-1">VITE_SUPABASE_URL=your_url<br/>VITE_SUPABASE_ANON_KEY=your_key</code></li>
+                  <li>Restart the dev server</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <p className="text-gray-500 text-sm text-center">
+            The app will work locally for testing, but authentication and data won't be saved.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
