@@ -11,6 +11,7 @@ interface Motion3DViewerProps {
   autoPlay?: boolean;
   showExport?: boolean;
   onExport?: (format: 'json' | 'csv') => void;
+  isLoading?: boolean;
 }
 
 // Anatomical color zones for joints
@@ -87,6 +88,7 @@ export default function Motion3DViewer({
   autoPlay = true,
   showExport = true,
   onExport,
+  isLoading = false,
 }: Motion3DViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -104,7 +106,7 @@ export default function Motion3DViewer({
   const [isPlaying, setIsPlaying] = useState(autoPlay);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [totalFrames, setTotalFrames] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isViewerLoading, setIsViewerLoading] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
   const isMediaPipeFormat = (data: unknown): boolean =>
@@ -165,7 +167,7 @@ export default function Motion3DViewer({
     const container = containerRef.current;
     if (!container) return;
 
-    setIsLoading(true);
+    setIsViewerLoading(true);
 
     // Scene
     const scene = new THREE.Scene();
@@ -262,7 +264,7 @@ export default function Motion3DViewer({
     window.addEventListener('mouseup', onMouseUp);
     canvas.addEventListener('wheel', onWheel, { passive: true });
 
-    setIsLoading(false);
+    setIsViewerLoading(false);
 
     // Animation loop
     const animate = (time: number) => {
@@ -443,8 +445,21 @@ export default function Motion3DViewer({
     targetFrameTimeRef.current = 1000 / (30 * speed);
   };
 
-  // Loading state
+  // Loading state (from props)
   if (isLoading) {
+    return (
+      <div
+        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
+        style={{ width, height }}
+      >
+        <div className="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-4" />
+        <p className="text-slate-400 text-sm">Loading motion data...</p>
+      </div>
+    );
+  }
+
+  // Internal loading (Three.js initialization)
+  if (isViewerLoading) {
     return (
       <div
         className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
