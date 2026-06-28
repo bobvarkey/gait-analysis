@@ -241,6 +241,27 @@ class LocalStorageService {
   }
 
   /**
+   * Get all analyses
+   */
+  async getAllAnalyses(): Promise<AnalysisRecord[]> {
+    await this.waitForInit();
+
+    return new Promise((resolve, reject) => {
+      const transaction = this.db!.transaction(['analyses'], 'readonly');
+      const store = transaction.objectStore('analyses');
+      const request = store.getAll();
+
+      request.onsuccess = () => {
+        const results = request.result as AnalysisRecord[];
+        // Sort by createdAt descending
+        results.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        resolve(results);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  /**
    * Export all data
    */
   async exportAllData(): Promise<{ patients: Patient[]; analyses: AnalysisRecord[] }> {
