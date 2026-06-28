@@ -77,20 +77,26 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Motiontrace — Gait & Hand Analysis" },
+      { title: "Motion trace — Gait & Hand Analysis" },
       {
         name: "description",
         content:
           "Clinical-grade gait and hand movement capture: record sessions on any phone camera, manage patients, and review extracted motion metrics.",
       },
       { name: "author", content: "Motiontrace" },
-      { property: "og:title", content: "Motiontrace — Gait & Hand Analysis" },
+      { property: "og:title", content: "Motion trace — Gait & Hand Analysis" },
       {
         property: "og:description",
         content: "Capture, manage, and analyze gait and hand movement for clinical research.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Motion trace — Gait & Hand Analysis" },
+      { name: "description", content: "Tracks human gait and hand movements for analysis and research." },
+      { property: "og:description", content: "Tracks human gait and hand movements for analysis and research." },
+      { name: "twitter:description", content: "Tracks human gait and hand movements for analysis and research." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2223c525-0584-4476-894e-01724c0a8a8b/id-preview-76fb9d2c--c36839e4-fbe0-4719-a2f6-dff7c4233633.lovable.app-1782648981612.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/2223c525-0584-4476-894e-01724c0a8a8b/id-preview-76fb9d2c--c36839e4-fbe0-4719-a2f6-dff7c4233633.lovable.app-1782648981612.png" },
     ],
     links: [
       {
