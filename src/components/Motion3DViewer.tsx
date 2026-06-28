@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { motion } from '../services/freemocapApi';
-import { MotionCaptureResult } from '../services/mediapipeProcessor';
+import type { MotionCaptureData, JointData3D, FrameData3D } from '../services/freemocapApi';
+import type { MotionCaptureResult } from '../services/mediapipeProcessor';
+
+type AnyMotionData = MotionCaptureData | MotionCaptureResult;
+type AnyJoint = JointData3D | { x: number; y: number; z: number; visibility: number };
 
 interface Motion3DViewerProps {
-  motionData: motion.MotionCaptureData | MotionCaptureResult | null;
+  motionData: AnyMotionData | null;
   width?: number;
   height?: number;
   autoPlay?: boolean;
