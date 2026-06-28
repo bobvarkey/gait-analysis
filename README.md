@@ -1,12 +1,52 @@
-# Welcome to your Lovable project
+# Gait & Hand Analysis
+
+A React-based movement analysis application with FreeMoCap motion capture integration for clinical gait and hand analysis.
 
 ## Project info
 
 **URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
 
+## Features
+
+- **Video Recording**: Browser-based camera recording with positioning guides
+- **FreeMoCap Integration**: Python backend for advanced motion capture processing
+- **Patient Management**: Store and manage patient records with Supabase
+- **Gait Analysis**: Automated gait metrics extraction including:
+  - Stride length
+  - Step width
+  - Cadence (steps per minute)
+  - Joint angles
+  - Body sway
+- **Hand Analysis**: Motion tracking and analysis for hand movements
+- **3D Visualization**: Advanced 3D rendering of motion data
+
+## Quick Start
+
+### Frontend (React + Vite)
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+```
+
+### FreeMoCap Backend (Python)
+
+```bash
+cd freemocap
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python -m freemocap.api
+```
+
+See [FREEMOCAP_SETUP.md](FREEMOCAP_SETUP.md) for detailed setup instructions.
+
 ## How can I edit this code?
 
-There are several ways of editing your application.
+There are several ways of editing this application.
 
 **Use Lovable**
 
@@ -50,6 +90,33 @@ npm run dev
 - Click on "New codespace" to launch a new Codespace environment.
 - Edit files directly within the Codespace and commit and push your changes once you're done.
 
+## Architecture
+
+- **Frontend**: React + TypeScript + Vite + Tailwind CSS + shadcn-ui
+- **Backend**: Python + FastAPI + FreeMoCap
+- **Database**: Supabase (PostgreSQL)
+- **Motion Capture**: FreeMoCap / MediaPipe / TensorFlow.js
+
+## Project Structure
+
+```
+gait-hand-analysis/
+├── src/                    # React frontend
+│   ├── components/         # UI components
+│   ├── hooks/              # Custom React hooks
+│   ├── pages/              # Page components
+│   ├── services/           # API services
+│   └── ...
+├── freemocap/              # Python backend
+│   ├── __init__.py
+│   ├── api.py              # FastAPI server
+│   ├── processor.py        # FreeMoCap integration
+│   ├── config.py           # Configuration
+│   └── requirements.txt    # Python dependencies
+├── FREEMOCAP_SETUP.md      # FreeMoCap setup guide
+└── README.md               # This file
+```
+
 ## What technologies are used for this project?
 
 This project is built with:
@@ -60,14 +127,6 @@ This project is built with:
 - shadcn-ui
 - Tailwind CSS
 
-## How can I deploy this project?
+## License
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+See FreeMoCap license (AGPL-3.0) for motion capture components.

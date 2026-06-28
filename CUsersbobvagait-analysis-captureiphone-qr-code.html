@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Gait Analysis iPhone QR</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 24px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 { margin: 0 0 10px 0; color: #333; }
+        .subtitle { color: #666; margin-bottom: 30px; }
+        .qr-box {
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        .url { 
+            background: #f0f0f0; 
+            padding: 10px 20px; 
+            border-radius: 8px; 
+            font-family: monospace;
+            margin-top: 20px;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            color: #856404;
+            max-width: 400px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>📱 Gait Analysis</h1>
+        <p class="subtitle">Scan with iPhone camera</p>
+        
+        <div class="qr-box">
+            <div id="qrcode"></div>
+        </div>
+        
+        <div class="url" id="app-url">http://10.2.0.2:5173</div>
+        
+        <div class="warning">
+            <strong>⚠️ Requirements:</strong><br>
+            • iPhone must be on SAME WiFi network<br>
+            • Keep "npm run dev" running<br>
+            • Firewall may need to allow port 5173
+        </div>
+    </div>
+    
+    <script>
+        new QRCode(document.getElementById('qrcode'), {
+            text: 'http://10.2.0.2:5173',
+            width: 250,
+            height: 250,
+            colorDark: '#000',
+            colorLight: '#fff',
+            correctLevel: QRCode.CorrectLevel.H
+        });
+    </script>
+</body>
+</html>
