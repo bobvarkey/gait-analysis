@@ -56,7 +56,7 @@ function SessionDetail() {
       const metrics = synthesizeMetrics(s.type as "gait" | "hand", s.duration_ms);
       const { error } = await supabase
         .from("sessions")
-        .update({ status: "analyzed", metrics })
+        .update({ status: "analyzed", metrics: metrics as never })
         .eq("id", s.id);
       if (error) throw error;
     },
