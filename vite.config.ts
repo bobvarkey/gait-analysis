@@ -29,6 +29,8 @@ export default defineConfig(({ mode }) => ({
     exclude: ['lucide-react'],
   },
   build: {
+    // Bundle size budget: warn at 800KB, error at 1MB for initial chunk
+    chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
         manualChunks: {

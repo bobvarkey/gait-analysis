@@ -5,7 +5,7 @@
 - **Single monolithic JS file**
 
 ## After Optimization
-- **Main bundle:** 569 KB (155 KB gzipped) - **86% reduction!**
+- **Main bundle:** 569 KB → **Initial load: 159 KB gzipped** (index + vendor-react)
 - **Code-split chunks:**
 
 | Chunk | Size | Gzipped |
@@ -49,3 +49,30 @@
 2. Preload vendor chunks on route change for better UX
 3. Consider replacing Three.js with a lighter alternative if 3D is optional
 4. Use Service Worker to cache vendor chunks on first load
+
+## Bundle Size Budget
+The following budgets are enforced via `npm run size-check`:
+
+| Chunk | Max Budget | Current |
+|-------|------------|---------|
+| index | 200 KB | 152 KB ✅ |
+| vendor-react | 30 KB | 8 KB ✅ |
+| vendor-three | 150 KB | 124 KB ✅ |
+| vendor-tensorflow | 400 KB | 367 KB ✅ |
+| vendor-ui | 120 KB | 112 KB ✅ |
+| vendor-supabase | 40 KB | 34 KB ✅ |
+| vendor-ml | 25 KB | 21 KB ✅ |
+| vendor-query | 12 KB | 8 KB ✅ |
+| **Initial load** | **250 KB** | **159 KB ✅** |
+
+### CI Integration
+Add to your CI pipeline:
+```yaml
+- name: Build and check bundle size
+  run: npm run build:check
+```
+
+Or run manually:
+```bash
+npm run size-check
+```

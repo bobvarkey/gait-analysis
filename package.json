@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "build:dev": "vite build --mode development",
+    "build:check": "vite build && node scripts/check-bundle-size.js",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "size-check": "node scripts/check-bundle-size.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
