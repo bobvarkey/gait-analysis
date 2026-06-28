@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { deleteSessionAndVideo, getSignedVideoUrl } from "@/lib/cloud-sessions";
 import { downloadBlob, formatBytes, formatDuration, synthesizeMetrics } from "@/lib/sessions";
 import { toast } from "sonner";
+import PoseAnalyzer from "@/components/pose-analyzer";
 
 export const Route = createFileRoute("/_authenticated/sessions/$sessionId")({
   head: () => ({ meta: [{ title: "Session · Motiontrace" }] }),
@@ -141,15 +142,23 @@ function SessionDetail() {
         </header>
 
         <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-          <section className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="aspect-video w-full bg-black">
-              {videoUrl ? (
-                <video src={videoUrl} controls playsInline className="h-full w-full object-contain" />
-              ) : (
-                <div className="flex h-full items-center justify-center font-mono text-xs uppercase tracking-widest text-muted-foreground">
-                  Loading video…
-                </div>
-              )}
+          <section className="space-y-4">
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <div className="aspect-video w-full bg-black">
+                {videoUrl ? (
+                  <video src={videoUrl} controls playsInline className="h-full w-full object-contain" />
+                ) : (
+                  <div className="flex h-full items-center justify-center font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                    Loading video…
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border bg-card p-4">
+              <h3 className="mb-3 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+                In-browser 3D pose
+              </h3>
+              <PoseAnalyzer videoUrl={videoUrl} sessionId={s.id} />
             </div>
           </section>
 
