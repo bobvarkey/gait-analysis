@@ -77,14 +77,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Motiontrace — Gait & Hand Analysis" },
+      {
+        name: "description",
+        content:
+          "Clinical-grade gait and hand movement capture: record sessions on any phone camera, manage patients, and review extracted motion metrics.",
+      },
+      { name: "author", content: "Motiontrace" },
+      { property: "og:title", content: "Motiontrace — Gait & Hand Analysis" },
+      {
+        property: "og:description",
+        content: "Capture, manage, and analyze gait and hand movement for clinical research.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
@@ -98,6 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
+
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
