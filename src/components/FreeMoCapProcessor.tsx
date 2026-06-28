@@ -241,7 +241,7 @@ export default function FreeMoCapProcessor({
             <div>
               <h3 className="text-xl font-semibold text-gray-900">3D Motion Capture Complete</h3>
               <p className="text-gray-600 text-sm">Session ID: {results.session_id.slice(0, 8)}...</p>
-              <p className="text-xs text-blue-600">{results.metadata?.camera_parameters?.estimated_from_single_camera ? 'Single camera 3D estimation' : 'Multi-camera calibrated'}</p>
+              <p className="text-xs text-blue-600">{results.camera_parameters?.estimated_from_single_camera ? 'Single camera 3D estimation' : 'Multi-camera calibrated'}</p>
             </div>
           </div>
           <button
