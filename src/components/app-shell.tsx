@@ -1,11 +1,23 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Activity, Hand, LogOut, Users, Video } from "lucide-react";
+import { Activity, Hand, LogOut, UserPlus, Users, Video } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export function AppShell({ children, active }: { children: React.ReactNode; active?: "dashboard" | "patients" }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [isGuest, setIsGuest] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setIsGuest(!!data.user?.is_anonymous);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setIsGuest(!!session?.user?.is_anonymous);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
 
   async function signOut() {
     await qc.cancelQueries();
@@ -16,6 +28,20 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
 
   return (
     <div className="min-h-screen bg-background text-foreground">
+      {isGuest && (
+        <div className="border-b border-accent/30 bg-accent/10">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 font-mono text-[10px] uppercase tracking-widest text-accent-foreground">
+            <span>Guest session · data persists on this device only</span>
+            <Link
+              to="/auth"
+              search={{ mode: "signup" }}
+              className="inline-flex items-center gap-1.5 rounded px-2 py-1 hover:bg-accent/20"
+            >
+              <UserPlus className="h-3 w-3" /> Save by creating account
+            </Link>
+          </div>
+        </div>
+      )}
       <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link to="/dashboard" className="flex items-center gap-3">
@@ -40,7 +66,7 @@ export function AppShell({ children, active }: { children: React.ReactNode; acti
               onClick={signOut}
               className="ml-1 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono text-[11px] uppercase tracking-widest text-muted-foreground transition hover:bg-muted hover:text-foreground"
             >
-              <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Sign out</span>
+              <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">{isGuest ? "Exit guest" : "Sign out"}</span>
             </button>
           </nav>
         </div>
