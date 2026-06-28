@@ -304,7 +304,7 @@ export default function Motion3DViewer({
     const connections = mediaPipeFormat ? mediaPipeConnections : freemocapConnections;
     const scale = 2;
 
-    Object.entries(frame.joints).forEach(([jointName, joint]) => {
+    Object.entries(frame.joints as Record<string, AnyJoint>).forEach(([jointName, joint]) => {
       const jointMesh = skeletonRef.current?.getObjectByName(jointName);
       if (jointMesh instanceof THREE.Mesh) {
         jointMesh.position.set(joint.x * scale, -joint.y * scale + 1, joint.z * scale);
@@ -374,9 +374,10 @@ export default function Motion3DViewer({
     );
   }
 
-  const fps = ((motionData.fps || (motionData as any).fps) || 0).toFixed(1);
-  const duration = ((motionData.duration_seconds || (motionData as any).durationSeconds) || 0).toFixed(1);
-  const sessionId = (motionData.session_id || (motionData as any).sessionId || 'unknown').toString().slice(0, 8);
+  const md = motionData as Partial<MotionCaptureData> & Partial<MotionCaptureResult>;
+  const fps = (md.fps || 0).toFixed(1);
+  const duration = ((md.duration_seconds ?? (md as any).durationSeconds) || 0).toFixed(1);
+  const sessionId = (md.session_id ?? (md as any).sessionId ?? 'unknown').toString().slice(0, 8);
 
   return (
     <div className="relative select-none" style={{ width, height }}>
