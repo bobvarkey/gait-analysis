@@ -1,5 +1,5 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
-import { Camera, SwitchCamera, StopCircle, Play } from 'lucide-react';
+import { Camera, SwitchCamera, StopCircle, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -17,23 +17,44 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  
+  const streamRef = useRef<MediaStream | null>(null);
+
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [useFrontCamera, setUseFrontCamera] = useState(false);
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [isLandscape, setIsLandscape] = useState(window.innerWidth > window.innerHeight);
+  const [hasStream, setHasStream] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [showLandscapeHint, setShowLandscapeHint] = useState(false);
 
-  const startCamera = useCallback(async () => {
+  const stopStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setHasStream(false);
+  }, []);
+
+  const startCamera = useCallback(async (facingFront: boolean) => {
+    setIsStarting(true);
+    setCameraError(null);
     try {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Camera API not supported in this browser.');
+      }
+
+      // Stop any existing stream first
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
       }
 
       const constraints: MediaStreamConstraints = {
         video: {
-          facingMode: useFrontCamera ? 'user' : 'environment',
+          facingMode: facingFront ? 'user' : { ideal: 'environment' },
           width: { ideal: 1280 },
           height: { ideal: 720 },
         },
@@ -41,75 +62,92 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
       };
 
       const newStream = await navigator.mediaDevices.getUserMedia(constraints);
-      setStream(newStream);
+      streamRef.current = newStream;
 
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
+        try {
+          await videoRef.current.play();
+        } catch {
+          /* autoplay may need user gesture; ignore */
+        }
       }
-    } catch (error) {
-      console.error('Error accessing camera:', error);
+      setHasStream(true);
+    } catch (err) {
+      const e = err as DOMException;
+      let msg = 'Unable to access the camera.';
+      if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') {
+        msg = 'Camera permission denied. Allow camera access in your browser settings, then tap "Start camera".';
+      } else if (e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError') {
+        msg = 'No suitable camera found on this device.';
+      } else if (e?.name === 'NotReadableError') {
+        msg = 'Camera is in use by another app. Close it and try again.';
+      } else if (e?.message) {
+        msg = e.message;
+      }
+      setCameraError(msg);
+      setHasStream(false);
+      console.error('getUserMedia error:', err);
+    } finally {
+      setIsStarting(false);
     }
-  }, [useFrontCamera, stream]);
-
-  useEffect(() => {
-    startCamera();
-    return () => {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
-      }
-    };
   }, []);
 
+  // Try to start once on mount. If it fails (no gesture / denied), the user
+  // can retry via the on-screen "Start camera" button.
   useEffect(() => {
-    if (stream) {
-      startCamera();
-    }
-  }, [useFrontCamera]);
+    startCamera(useFrontCamera);
+    return () => {
+      stopStream();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
       const landscape = window.innerWidth > window.innerHeight;
-      setIsLandscape(landscape);
       if (mode === 'gait' && !landscape && !isRecording) {
         setShowLandscapeHint(true);
       } else {
         setShowLandscapeHint(false);
       }
     };
-
     window.addEventListener('resize', handleResize);
     handleResize();
     return () => window.removeEventListener('resize', handleResize);
   }, [mode, isRecording]);
 
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
+    let interval: ReturnType<typeof setInterval> | undefined;
     if (isRecording) {
-      interval = setInterval(() => {
-        setRecordingTime(prev => prev + 1);
-      }, 1000);
+      interval = setInterval(() => setRecordingTime((p) => p + 1), 1000);
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [isRecording]);
 
   const toggleCamera = () => {
-    setUseFrontCamera(prev => !prev);
+    const next = !useFrontCamera;
+    setUseFrontCamera(next);
+    startCamera(next);
   };
 
   const startRecording = () => {
+    const stream = streamRef.current;
     if (!stream) return;
 
     chunksRef.current = [];
-    const mediaRecorder = new MediaRecorder(stream, {
-      mimeType: 'video/webm;codecs=vp9',
-    });
+    let mediaRecorder: MediaRecorder;
+    try {
+      mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
+    } catch {
+      mediaRecorder = new MediaRecorder(stream);
+    }
 
-    mediaRecorder.ondataavailable = (event) => {
-      if (event.data.size > 0) {
-        chunksRef.current.push(event.data);
-      }
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunksRef.current.push(e.data);
     };
-
     mediaRecorder.onstop = () => {
       const blob = new Blob(chunksRef.current, { type: 'video/webm' });
       const url = URL.createObjectURL(blob);
@@ -136,7 +174,7 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
   };
 
   return (
-    <div className="video-container relative w-full aspect-video">
+    <div className="video-container relative w-full aspect-video bg-black/60 rounded-lg overflow-hidden">
       <video
         ref={videoRef}
         autoPlay
@@ -145,16 +183,43 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
         className="w-full h-full object-cover"
       />
 
+      {/* Permission / error fallback */}
+      {!hasStream && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-background/85 backdrop-blur-sm">
+          {cameraError ? (
+            <>
+              <AlertCircle className="h-10 w-10 text-destructive mb-3" />
+              <p className="font-medium mb-1">Camera unavailable</p>
+              <p className="text-sm text-muted-foreground max-w-xs mb-4">{cameraError}</p>
+            </>
+          ) : (
+            <>
+              <Camera className="h-10 w-10 text-primary mb-3" />
+              <p className="font-medium mb-1">Camera ready</p>
+              <p className="text-sm text-muted-foreground max-w-xs mb-4">
+                Tap below to enable your camera for capture.
+              </p>
+            </>
+          )}
+          <Button
+            onClick={() => startCamera(useFrontCamera)}
+            disabled={isStarting}
+          >
+            <Camera className="h-4 w-4 mr-2" />
+            {isStarting ? 'Starting…' : 'Start camera'}
+          </Button>
+        </div>
+      )}
+
       {/* Silhouette Guide Overlay */}
-      {!isRecording && (
-        <div className="silhouette-guide">
+      {hasStream && !isRecording && (
+        <div className="silhouette-guide pointer-events-none">
           <svg
             className="absolute inset-0 w-full h-full opacity-30"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
           >
             {mode === 'gait' ? (
-              // Walking person silhouette guide
               <>
                 <line x1="50" y1="10" x2="50" y2="90" stroke="hsl(174, 72%, 56%)" strokeWidth="0.5" strokeDasharray="2,2" />
                 <ellipse cx="50" cy="15" rx="5" ry="6" fill="none" stroke="hsl(174, 72%, 56%)" strokeWidth="0.3" />
@@ -165,7 +230,6 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
                 <line x1="50" y1="28" x2="62" y2="40" stroke="hsl(174, 72%, 56%)" strokeWidth="0.3" />
               </>
             ) : (
-              // Hand guide
               <>
                 <rect x="35" y="20" width="30" height="60" rx="2" fill="none" stroke="hsl(174, 72%, 56%)" strokeWidth="0.3" strokeDasharray="2,2" />
                 <text x="50" y="50" textAnchor="middle" fill="hsl(174, 72%, 56%)" fontSize="4">
@@ -196,7 +260,7 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
 
       {/* Landscape Mode Hint */}
       <AnimatePresence>
-        {showLandscapeHint && (
+        {showLandscapeHint && hasStream && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -223,43 +287,47 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
       </AnimatePresence>
 
       {/* Controls */}
-      <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4">
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleCamera}
-          disabled={isRecording || isAnalyzing}
-          className="bg-card/80 backdrop-blur-sm border-border/50 hover:bg-card"
-        >
-          <SwitchCamera className="h-5 w-5" />
-        </Button>
-
-        {!isRecording ? (
+      {hasStream && (
+        <div className="absolute bottom-4 left-0 right-0 flex items-center justify-center gap-4">
           <Button
-            onClick={startRecording}
-            disabled={isAnalyzing}
-            className="h-16 w-16 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg"
+            variant="outline"
+            size="icon"
+            onClick={toggleCamera}
+            disabled={isRecording || isAnalyzing || isStarting}
+            className="bg-card/80 backdrop-blur-sm border-border/50 hover:bg-card"
           >
-            <Camera className="h-8 w-8" />
+            <SwitchCamera className="h-5 w-5" />
           </Button>
-        ) : (
-          <Button
-            onClick={stopRecording}
-            className="h-16 w-16 rounded-full bg-destructive hover:bg-destructive/90 text-destructive-foreground shadow-lg"
-          >
-            <StopCircle className="h-8 w-8" />
-          </Button>
-        )}
 
-        <div className="w-10" /> {/* Spacer for symmetry */}
-      </div>
+          {!isRecording ? (
+            <Button
+              onClick={startRecording}
+              disabled={isAnalyzing}
+              className="h-16 w-16 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg"
+            >
+              <Camera className="h-8 w-8" />
+            </Button>
+          ) : (
+            <Button
+              onClick={stopRecording}
+              className="h-16 w-16 rounded-full bg-destructive hover:bg-destructive/90 text-destructive-foreground shadow-lg"
+            >
+              <StopCircle className="h-8 w-8" />
+            </Button>
+          )}
+
+          <div className="w-10" />
+        </div>
+      )}
 
       {/* Camera Mode Indicator */}
-      <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-card/80 backdrop-blur-sm border border-border/50">
-        <span className="text-xs font-medium text-muted-foreground">
-          {useFrontCamera ? 'Front' : 'Back'} Camera
-        </span>
-      </div>
+      {hasStream && (
+        <div className="absolute top-4 right-4 px-3 py-1 rounded-full bg-card/80 backdrop-blur-sm border border-border/50">
+          <span className="text-xs font-medium text-muted-foreground">
+            {useFrontCamera ? 'Front' : 'Back'} Camera
+          </span>
+        </div>
+      )}
     </div>
   );
 };
