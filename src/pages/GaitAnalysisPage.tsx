@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2 } from 'lucide-react';
+import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 
@@ -18,7 +18,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'trim' | 'analyze' | 'results';
+type Stage = 'record' | 'analyze' | 'results' | 'compare';
 
 interface GaitMetrics {
   velocity: number;
@@ -30,6 +30,12 @@ interface GaitMetrics {
   symmetryIndex: number;
 }
 
+interface AnalysisSession {
+  id: string;
+  date: Date;
+  metrics: GaitMetrics;
+}
+
 export const GaitAnalysisPage: React.FC = () => {
   const [stage, setStage] = useState<Stage>('record');
   const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
@@ -39,6 +45,8 @@ export const GaitAnalysisPage: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [webglSupported] = useState(() => checkWebGL());
   const [error, setError] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<AnalysisSession[]>([]);
+  const [compareSessions, setCompareSessions] = useState<[AnalysisSession | null, AnalysisSession | null]>([null, null]);
 
   const handleRecordingComplete = useCallback((blob: Blob, url: string) => {
     setVideoBlob(blob);
@@ -75,6 +83,15 @@ export const GaitAnalysisPage: React.FC = () => {
     };
 
     setGaitMetrics(metrics);
+    
+    // Save as session
+    const newSession: AnalysisSession = {
+      id: Date.now().toString(),
+      date: new Date(),
+      metrics,
+    };
+    setSessions(prev => [...prev, newSession]);
+    
     setIsAnalyzing(false);
     setStage('results');
   };
@@ -119,9 +136,28 @@ export const GaitAnalysisPage: React.FC = () => {
           </div>
           
           {stage === 'results' && (
-            <Button onClick={handleReset} size="sm">
-              <RotateCcw className="h-4 w-4 mr-2" />
-              New Analysis
+            <div className="flex items-center gap-2">
+              {sessions.length >= 2 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setStage('compare')}
+                >
+                  <GitCompare className="h-4 w-4 mr-2" />
+                  Compare Sessions
+                </Button>
+              )}
+              <Button onClick={handleReset} size="sm">
+                <Plus className="h-4 w-4 mr-2" />
+                New Recording
+              </Button>
+            </div>
+          )}
+          
+          {stage === 'compare' && (
+            <Button variant="ghost" onClick={() => setStage('results')}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Results
             </Button>
           )}
         </div>
@@ -253,7 +289,7 @@ export const GaitAnalysisPage: React.FC = () => {
               <div className="text-center mb-4">
                 <h2 className="text-2xl font-bold mb-2 text-gradient">Analysis Complete</h2>
                 <p className="text-muted-foreground">
-                  Review your gait metrics
+                  {new Date().toLocaleTimeString()}
                 </p>
               </div>
 
@@ -309,6 +345,154 @@ export const GaitAnalysisPage: React.FC = () => {
                   </span>
                 </div>
               </div>
+
+              {/* Session History */}
+              {sessions.length >= 2 && (
+                <div className="glass-card p-6">
+                  <h3 className="text-lg font-semibold mb-4">Session History</h3>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Record multiple sessions to compare progress over time.
+                  </p>
+                  <Button variant="outline" onClick={() => setStage('compare')}>
+                    <GitCompare className="h-4 w-4 mr-2" />
+                    Compare Sessions ({sessions.length} available)
+                  </Button>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* Compare Stage */}
+          {stage === 'compare' && (
+            <motion.div
+              key="compare"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold">Compare Sessions</h2>
+              </div>
+
+              {/* Session Selection */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[0, 1].map(idx => (
+                  <div key={idx} className="glass-card p-4">
+                    <h3 className="font-medium mb-3">
+                      {idx === 0 ? 'Session 1' : 'Session 2'}
+                    </h3>
+                    {sessions.length > idx ? (
+                      <select
+                        className="w-full p-2 bg-background border border-border rounded-lg"
+                        value={compareSessions[idx]?.id || ''}
+                        onChange={(e) => {
+                          const session = sessions.find(s => s.id === e.target.value);
+                          if (idx === 0) {
+                            setCompareSessions([session || null, compareSessions[1]]);
+                          } else {
+                            setCompareSessions([compareSessions[0], session || null]);
+                          }
+                        }}
+                      >
+                        <option value="">Select session...</option>
+                        {sessions.map(s => (
+                          <option key={s.id} value={s.id}>
+                            {s.date.toLocaleDateString()} {s.date.toLocaleTimeString()}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No sessions available</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Side-by-side Comparison */}
+              {compareSessions[0] && compareSessions[1] && (
+                <div className="space-y-6">
+                  {/* Headers */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="glass-card p-3">
+                      <p className="font-medium">Metric</p>
+                    </div>
+                    <div className="glass-card p-3">
+                      <p className="font-medium">Session 1</p>
+                      <p className="text-xs text-muted-foreground">{compareSessions[0].date.toLocaleTimeString()}</p>
+                    </div>
+                    <div className="glass-card p-3">
+                      <p className="font-medium">Session 2</p>
+                      <p className="text-xs text-muted-foreground">{compareSessions[1].date.toLocaleTimeString()}</p>
+                    </div>
+                  </div>
+
+                  {/* Velocity */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Velocity (m/s)</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[0].metrics.velocity.toFixed(2)}</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[1].metrics.velocity.toFixed(2)}</p>
+                    </div>
+                  </div>
+
+                  {/* Cadence */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Cadence (steps/min)</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{Math.round(compareSessions[0].metrics.cadence)}</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{Math.round(compareSessions[1].metrics.cadence)}</p>
+                    </div>
+                  </div>
+
+                  {/* Stride Length */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Stride Length (cm)</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{(compareSessions[0].metrics.strideLength * 100).toFixed(0)}</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{(compareSessions[1].metrics.strideLength * 100).toFixed(0)}</p>
+                    </div>
+                  </div>
+
+                  {/* Symmetry Index */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Symmetry Index</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className={`text-lg font-bold ${compareSessions[0].metrics.symmetryIndex < 5 ? 'text-green-500' : 'text-yellow-500'}`}>
+                        {compareSessions[0].metrics.symmetryIndex.toFixed(1)}%
+                      </p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className={`text-lg font-bold ${compareSessions[1].metrics.symmetryIndex < 5 ? 'text-green-500' : 'text-yellow-500'}`}>
+                        {compareSessions[1].metrics.symmetryIndex.toFixed(1)}%
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Instructions */}
+              {(!compareSessions[0] || !compareSessions[1]) && (
+                <div className="glass-card p-6 text-center">
+                  <p className="text-muted-foreground">
+                    Select two sessions above to compare side-by-side
+                  </p>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

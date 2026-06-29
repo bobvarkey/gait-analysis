@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Hand, Upload, RotateCcw, ArrowLeft, AlertTriangle, Loader2 } from 'lucide-react';
+import { Hand, Upload, RotateCcw, AlertTriangle, Loader2, GitCompare, Trash2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 
@@ -18,7 +18,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'analyze' | 'results';
+type Stage = 'record' | 'analyze' | 'results' | 'compare';
 
 interface MovementMetrics {
   amplitude: number;
@@ -26,6 +26,13 @@ interface MovementMetrics {
   smoothness: number;
   cogwheeling: boolean;
   tremorIntensity: number;
+}
+
+interface AnalysisSession {
+  id: string;
+  date: Date;
+  metrics: MovementMetrics;
+  hand: 'left' | 'right';
 }
 
 export const HandAnalysisPage: React.FC = () => {
@@ -37,6 +44,9 @@ export const HandAnalysisPage: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [webglSupported] = useState(() => checkWebGL());
   const [error, setError] = useState<string | null>(null);
+  const [currentHand, setCurrentHand] = useState<'left' | 'right'>('right');
+  const [sessions, setSessions] = useState<AnalysisSession[]>([]);
+  const [compareSessions, setCompareSessions] = useState<[AnalysisSession | null, AnalysisSession | null]>([null, null]);
 
   const handleRecordingComplete = useCallback((blob: Blob, url: string) => {
     setVideoBlob(blob);
@@ -71,6 +81,16 @@ export const HandAnalysisPage: React.FC = () => {
     };
 
     setMovementMetrics(metrics);
+    
+    // Save as session
+    const newSession: AnalysisSession = {
+      id: Date.now().toString(),
+      date: new Date(),
+      metrics,
+      hand: currentHand,
+    };
+    setSessions(prev => [...prev, newSession]);
+    
     setIsAnalyzing(false);
     setStage('results');
   };
@@ -99,6 +119,43 @@ export const HandAnalysisPage: React.FC = () => {
     setStage('record');
   }, [videoUrl]);
 
+  const handleNewRecording = useCallback(() => {
+    handleReset();
+  }, [handleReset]);
+
+  const handleCompare = useCallback((session: AnalysisSession) => {
+    if (!compareSessions[0]) {
+      setCompareSessions([session, null]);
+    } else if (!compareSessions[1]) {
+      setCompareSessions([compareSessions[0], session]);
+      setStage('compare');
+    }
+  }, [compareSessions]);
+
+  const clearComparison = useCallback(() => {
+    setCompareSessions([null, null]);
+    setStage('results');
+  }, []);
+
+  const deleteSession = useCallback((id: string) => {
+    setSessions(prev => prev.filter(s => s.id !== id));
+    if (compareSessions[0]?.id === id || compareSessions[1]?.id === id) {
+      setCompareSessions([null, null]);
+    }
+  }, [compareSessions]);
+
+  // Comparison metrics helper
+  const getMetricDiff = (metric: keyof MovementMetrics, s1: AnalysisSession, s2: AnalysisSession): string => {
+    const v1 = s1.metrics[metric];
+    const v2 = s2.metrics[metric];
+    if (typeof v1 === 'number' && typeof v2 === 'number') {
+      const diff = v1 - v2;
+      const sign = diff > 0 ? '+' : '';
+      return `${sign}${diff.toFixed(1)}`;
+    }
+    return '-';
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -110,20 +167,32 @@ export const HandAnalysisPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-lg font-semibold">Hand Movement Analysis</h1>
-              <p className="text-xs text-muted-foreground">Amplitude, Frequency & Cogwheeling Detection</p>
+              <p className="text-xs text-muted-foreground">Amplitude, Frequency & Comparison</p>
             </div>
           </div>
           
-          {stage === 'results' && (
-            <Button onClick={handleReset} size="sm">
-              <RotateCcw className="h-4 w-4 mr-2" />
-              New Analysis
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {sessions.length >= 2 && stage === 'results' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setStage('compare')}
+              >
+                <GitCompare className="h-4 w-4 mr-2" />
+                Compare Sessions
+              </Button>
+            )}
+            {(stage === 'results' || stage === 'compare') && (
+              <Button onClick={handleNewRecording} size="sm">
+                <Plus className="h-4 w-4 mr-2" />
+                New Recording
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
         <AnimatePresence mode="wait">
           {/* Recording Stage */}
           {stage === 'record' && (
@@ -149,8 +218,31 @@ export const HandAnalysisPage: React.FC = () => {
                 </div>
               )}
 
+              {/* Hand Selection */}
+              <div className="glass-card p-4">
+                <label className="text-sm font-medium text-muted-foreground mb-2 block">
+                  Select hand to analyze:
+                </label>
+                <div className="flex gap-3">
+                  <Button
+                    variant={currentHand === 'left' ? 'default' : 'outline'}
+                    onClick={() => setCurrentHand('left')}
+                    className="flex-1"
+                  >
+                    Left Hand
+                  </Button>
+                  <Button
+                    variant={currentHand === 'right' ? 'default' : 'outline'}
+                    onClick={() => setCurrentHand('right')}
+                    className="flex-1"
+                  >
+                    Right Hand
+                  </Button>
+                </div>
+              </div>
+
               <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold mb-2">Capture Hand Movement</h2>
+                <h2 className="text-2xl font-bold mb-2">Capture {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} Hand Movement</h2>
                 <p className="text-muted-foreground">
                   Record repetitive hand movements for amplitude and frequency analysis
                 </p>
@@ -205,28 +297,39 @@ export const HandAnalysisPage: React.FC = () => {
                 </ul>
               </div>
 
-              {/* Example Movements */}
-              <div className="glass-card p-4">
-                <h3 className="font-medium mb-3">Suggested Movement Tasks:</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-muted/30 rounded-lg">
-                    <p className="text-sm font-medium">Finger Tapping</p>
-                    <p className="text-xs text-muted-foreground">Rapidly tap thumb to index finger</p>
-                  </div>
-                  <div className="p-3 bg-muted/30 rounded-lg">
-                    <p className="text-sm font-medium">Hand Opening</p>
-                    <p className="text-xs text-muted-foreground">Open and close hand repeatedly</p>
-                  </div>
-                  <div className="p-3 bg-muted/30 rounded-lg">
-                    <p className="text-sm font-medium">Pronation-Supination</p>
-                    <p className="text-xs text-muted-foreground">Rotate forearm palm up/down</p>
-                  </div>
-                  <div className="p-3 bg-muted/30 rounded-lg">
-                    <p className="text-sm font-medium">Finger Spread</p>
-                    <p className="text-xs text-muted-foreground">Spread and close fingers</p>
+              {/* Previous Sessions */}
+              {sessions.length > 0 && (
+                <div className="glass-card p-4">
+                  <h3 className="font-medium mb-3 flex items-center justify-between">
+                    <span>Previous Sessions</span>
+                    <span className="text-sm text-muted-foreground">{sessions.length} recorded</span>
+                  </h3>
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {sessions.slice(-5).reverse().map(session => (
+                      <div
+                        key={session.id}
+                        className="flex items-center justify-between p-3 bg-muted/30 rounded-lg"
+                      >
+                        <div>
+                          <p className="text-sm font-medium">
+                            {session.hand.charAt(0).toUpperCase() + session.hand.slice(1)} Hand
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {session.date.toLocaleTimeString()} - Amp: {session.metrics.amplitude.toFixed(1)}cm
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deleteSession(session.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              </div>
+              )}
             </motion.div>
           )}
 
@@ -240,7 +343,7 @@ export const HandAnalysisPage: React.FC = () => {
               className="space-y-6"
             >
               <div className="text-center mb-4">
-                <h2 className="text-2xl font-bold mb-2">Analyzing Hand Movement</h2>
+                <h2 className="text-2xl font-bold mb-2">Analyzing {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} Hand Movement</h2>
                 <p className="text-muted-foreground">
                   Detecting movement patterns and smoothness...
                 </p>
@@ -272,7 +375,7 @@ export const HandAnalysisPage: React.FC = () => {
               <div className="text-center mb-4">
                 <h2 className="text-2xl font-bold mb-2 text-gradient">Analysis Complete</h2>
                 <p className="text-muted-foreground">
-                  Review your hand movement analysis results
+                  {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} hand - {new Date().toLocaleTimeString()}
                 </p>
               </div>
 
@@ -301,7 +404,7 @@ export const HandAnalysisPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Cogwheeling Detection */}
+              {/* Movement Quality */}
               <div className="glass-card p-6">
                 <h3 className="text-lg font-semibold mb-4">Movement Quality</h3>
                 <div className="space-y-4">
@@ -322,6 +425,206 @@ export const HandAnalysisPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Session History */}
+              {sessions.length >= 2 && (
+                <div className="glass-card p-6">
+                  <h3 className="text-lg font-semibold mb-4">Session History</h3>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Record multiple sessions to compare progress over time.
+                  </p>
+                  <Button variant="outline" onClick={() => setStage('compare')}>
+                    <GitCompare className="h-4 w-4 mr-2" />
+                    Compare Sessions ({sessions.length} available)
+                  </Button>
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* Compare Stage */}
+          {stage === 'compare' && (
+            <motion.div
+              key="compare"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold">Compare Sessions</h2>
+                <Button variant="ghost" onClick={clearComparison}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Back to Results
+                </Button>
+              </div>
+
+              {/* Session Selection */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[0, 1].map(idx => (
+                  <div key={idx} className="glass-card p-4">
+                    <h3 className="font-medium mb-3">
+                      {idx === 0 ? 'Session 1' : 'Session 2'}
+                    </h3>
+                    {sessions.length > idx ? (
+                      <select
+                        className="w-full p-2 bg-background border border-border rounded-lg"
+                        value={compareSessions[idx]?.id || ''}
+                        onChange={(e) => {
+                          const session = sessions.find(s => s.id === e.target.value);
+                          if (idx === 0) {
+                            setCompareSessions([session || null, compareSessions[1]]);
+                          } else {
+                            setCompareSessions([compareSessions[0], session || null]);
+                          }
+                        }}
+                      >
+                        <option value="">Select session...</option>
+                        {sessions.map(s => (
+                          <option key={s.id} value={s.id}>
+                            {s.hand.charAt(0).toUpperCase() + s.hand.slice(1)} - {s.date.toLocaleDateString()} {s.date.toLocaleTimeString()}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No sessions available</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Side-by-side Comparison */}
+              {compareSessions[0] && compareSessions[1] && (
+                <div className="space-y-6">
+                  {/* Headers */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="glass-card p-3">
+                      <p className="font-medium">Metric</p>
+                    </div>
+                    <div className="glass-card p-3">
+                      <p className="font-medium">{compareSessions[0].hand} Hand</p>
+                      <p className="text-xs text-muted-foreground">{compareSessions[0].date.toLocaleTimeString()}</p>
+                    </div>
+                    <div className="glass-card p-3">
+                      <p className="font-medium">{compareSessions[1].hand} Hand</p>
+                      <p className="text-xs text-muted-foreground">{compareSessions[1].date.toLocaleTimeString()}</p>
+                    </div>
+                  </div>
+
+                  {/* Amplitude */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Amplitude</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[0].metrics.amplitude.toFixed(1)} cm</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[1].metrics.amplitude.toFixed(1)} cm</p>
+                    </div>
+                  </div>
+
+                  {/* Frequency */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Frequency</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[0].metrics.frequency.toFixed(1)} Hz</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[1].metrics.frequency.toFixed(1)} Hz</p>
+                    </div>
+                  </div>
+
+                  {/* Smoothness */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Smoothness</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[0].metrics.smoothness.toFixed(0)}%</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-lg font-bold">{compareSessions[1].metrics.smoothness.toFixed(0)}%</p>
+                    </div>
+                  </div>
+
+                  {/* Tremor Intensity */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Tremor Intensity</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className={`text-lg font-bold ${
+                        compareSessions[0].metrics.tremorIntensity < 10 ? 'text-green-500' :
+                        compareSessions[0].metrics.tremorIntensity < 20 ? 'text-yellow-500' : 'text-red-500'
+                      }`}>
+                        {compareSessions[0].metrics.tremorIntensity.toFixed(1)}%
+                      </p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className={`text-lg font-bold ${
+                        compareSessions[1].metrics.tremorIntensity < 10 ? 'text-green-500' :
+                        compareSessions[1].metrics.tremorIntensity < 20 ? 'text-yellow-500' : 'text-red-500'
+                      }`}>
+                        {compareSessions[1].metrics.tremorIntensity.toFixed(1)}%
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Cogwheeling */}
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className="text-sm text-muted-foreground">Cogwheeling</p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className={`text-lg font-bold ${compareSessions[0].metrics.cogwheeling ? 'text-red-500' : 'text-green-500'}`}>
+                        {compareSessions[0].metrics.cogwheeling ? 'Detected' : 'None'}
+                      </p>
+                    </div>
+                    <div className="p-3 bg-muted/30 rounded-lg">
+                      <p className={`text-lg font-bold ${compareSessions[1].metrics.cogwheeling ? 'text-red-500' : 'text-green-500'}`}>
+                        {compareSessions[1].metrics.cogwheeling ? 'Detected' : 'None'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Difference Summary */}
+                  <div className="glass-card p-6">
+                    <h3 className="text-lg font-semibold mb-4">Difference Summary</h3>
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Amplitude Change:</span>
+                        <span className={`font-medium ${parseFloat(getMetricDiff('amplitude', compareSessions[0], compareSessions[1])) > 0 ? 'text-green-500' : 'text-red-500'}`}>
+                          {getMetricDiff('amplitude', compareSessions[0], compareSessions[1])} cm
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Frequency Change:</span>
+                        <span className={`font-medium ${parseFloat(getMetricDiff('frequency', compareSessions[0], compareSessions[1])) > 0 ? 'text-green-500' : 'text-red-500'}`}>
+                          {getMetricDiff('frequency', compareSessions[0], compareSessions[1])} Hz
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-muted-foreground">Smoothness Change:</span>
+                        <span className={`font-medium ${parseFloat(getMetricDiff('smoothness', compareSessions[0], compareSessions[1])) > 0 ? 'text-green-500' : 'text-red-500'}`}>
+                          {getMetricDiff('smoothness', compareSessions[0], compareSessions[1])}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Instructions */}
+              {(!compareSessions[0] || !compareSessions[1]) && (
+                <div className="glass-card p-6 text-center">
+                  <p className="text-muted-foreground">
+                    Select two sessions above to compare side-by-side
+                  </p>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
