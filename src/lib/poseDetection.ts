@@ -4,6 +4,29 @@
 let tfPromise: Promise<typeof import('@tensorflow/tfjs')> | null = null;
 let poseDetectionPromise: Promise<typeof import('@tensorflow-models/pose-detection')> | null = null;
 let detector: import('@tensorflow-models/pose-detection').PoseDetector | null = null;
+let tfLoadError: Error | null = null;
+
+// Check if TensorFlow is supported
+export function isTensorFlowSupported(): boolean {
+  try {
+    // Check for WebGL support
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    return gl !== null;
+  } catch {
+    return false;
+  }
+}
+
+// Check if TensorFlow is available (loaded successfully)
+export function isTensorFlowAvailable(): boolean {
+  return detector !== null || tfLoadError === null;
+}
+
+// Get any TensorFlow load error
+export function getTensorFlowError(): Error | null {
+  return tfLoadError;
+}
 
 async function loadTensorFlow() {
   if (!tfPromise) {
@@ -20,7 +43,16 @@ async function loadPoseDetection() {
 }
 
 export async function initializePoseDetector(): Promise<import('@tensorflow-models/pose-detection').PoseDetector> {
+  if (tfLoadError) {
+    throw tfLoadError;
+  }
+
   try {
+    // Check WebGL support first
+    if (!isTensorFlowSupported()) {
+      throw new Error('WebGL is not supported in this browser. Pose detection requires WebGL.');
+    }
+
     const [tf, poseDetection] = await Promise.all([
       loadTensorFlow(),
       loadPoseDetection(),
@@ -44,7 +76,8 @@ export async function initializePoseDetector(): Promise<import('@tensorflow-mode
     return detector;
   } catch (error) {
     console.error('Failed to initialize pose detector:', error);
-    throw new Error('Failed to load pose detection model. Please check your network connection and try again.');
+    tfLoadError = error instanceof Error ? error : new Error('Failed to load pose detection model');
+    throw new Error('Failed to load pose detection model. The app will work with sample data and video recording only.');
   }
 }
 

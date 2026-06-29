@@ -1,8 +1,8 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { detectPose, extractGaitFrame, extractHandFrame, GaitFrame, HandFrame } from '@/lib/poseDetection';
+import { detectPose, extractGaitFrame, extractHandFrame, GaitFrame, HandFrame, isTensorFlowSupported, getTensorFlowError } from '@/lib/poseDetection';
 import * as poseDetection from '@tensorflow-models/pose-detection';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Info } from 'lucide-react';
 
 interface VideoAnalyzerProps {
   videoUrl: string;
@@ -21,6 +21,11 @@ export const VideoAnalyzer: React.FC<VideoAnalyzerProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [currentPose, setCurrentPose] = useState<poseDetection.Pose | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tfSupported, setTfSupported] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setTfSupported(isTensorFlowSupported());
+  }, []);
 
   const runAnalysis = useCallback(async () => {
     const video = videoRef.current;
@@ -29,6 +34,15 @@ export const VideoAnalyzer: React.FC<VideoAnalyzerProps> = ({
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    // Check TensorFlow support
+    if (!isTensorFlowSupported()) {
+      setError('Pose detection is not available on this device. WebGL is required for AI-powered analysis.');
+      // Complete with empty frames so the UI doesn't hang
+      onAnalysisProgress(100);
+      onAnalysisComplete([], video.duration || 0);
+      return;
+    }
 
     try {
       // Wait for video to be ready
@@ -173,12 +187,17 @@ export const VideoAnalyzer: React.FC<VideoAnalyzerProps> = ({
         className="video-container relative aspect-video flex items-center justify-center"
       >
         <div className="glass-card p-6 max-w-md text-center">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold mb-2">Analysis Error</h3>
+          <Info className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold mb-2">Pose Detection Unavailable</h3>
           <p className="text-sm text-muted-foreground mb-4">{error}</p>
-          <p className="text-xs text-muted-foreground">
-            This may be due to WebGL limitations or network issues loading the AI model.
-          </p>
+          <div className="text-xs text-muted-foreground space-y-2">
+            <p>You can still:</p>
+            <ul className="text-left space-y-1">
+              <li>• Record and save videos</li>
+              <li>• Load sample motion data</li>
+              <li>• View 3D motion playback</li>
+            </ul>
+          </div>
         </div>
       </motion.div>
     );

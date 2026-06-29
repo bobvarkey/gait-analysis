@@ -1,10 +1,16 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Footprints, Hand, ArrowRight, Activity, Brain, LineChart, Loader2 } from 'lucide-react';
+import { Footprints, Hand, ArrowRight, Activity, Brain, LineChart, Loader2, AlertTriangle, CheckCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { isTensorFlowSupported } from '@/lib/poseDetection';
 
 const Index = () => {
+  const [tfSupported, setTfSupported] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setTfSupported(isTensorFlowSupported());
+  }, []);
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
@@ -18,6 +24,27 @@ const Index = () => {
             transition={{ duration: 0.6 }}
             className="text-center max-w-3xl mx-auto"
           >
+            {/* TensorFlow Status Banner */}
+            {tfSupported !== null && (
+              <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full mb-6 ${
+                tfSupported 
+                  ? 'bg-green-500/10 border border-green-500/20' 
+                  : 'bg-yellow-500/10 border border-yellow-500/20'
+              }`} >
+                {tfSupported ? (
+                  <>
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    <span className="text-sm text-green-600 font-medium">AI Pose Detection Ready</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                    <span className="text-sm text-yellow-600 font-medium">Limited Mode - WebGL Unavailable</span>
+                  </>
+                )}
+              </div>
+            )}
+            
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
               <Brain className="h-4 w-4 text-primary" />
               <span className="text-sm text-primary font-medium">AI-Powered Analysis</span>
