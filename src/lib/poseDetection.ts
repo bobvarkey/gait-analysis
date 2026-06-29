@@ -20,38 +20,48 @@ async function loadPoseDetection() {
 }
 
 export async function initializePoseDetector(): Promise<import('@tensorflow-models/pose-detection').PoseDetector> {
-  const [tf, poseDetection] = await Promise.all([
-    loadTensorFlow(),
-    loadPoseDetection(),
-  ]);
+  try {
+    const [tf, poseDetection] = await Promise.all([
+      loadTensorFlow(),
+      loadPoseDetection(),
+    ]);
 
-  await tf.ready();
+    await tf.ready();
 
-  if (detector) return detector;
+    if (detector) return detector;
 
-  const detectorConfig: import('@tensorflow-models/pose-detection').MoveNetModelConfig = {
-    modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
-    enableSmoothing: true,
-    minPoseScore: 0.3,
-  };
+    const detectorConfig: import('@tensorflow-models/pose-detection').MoveNetModelConfig = {
+      modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+      enableSmoothing: true,
+      minPoseScore: 0.3,
+    };
 
-  detector = await poseDetection.createDetector(
-    poseDetection.SupportedModels.MoveNet,
-    detectorConfig
-  );
+    detector = await poseDetection.createDetector(
+      poseDetection.SupportedModels.MoveNet,
+      detectorConfig
+    );
 
-  return detector;
+    return detector;
+  } catch (error) {
+    console.error('Failed to initialize pose detector:', error);
+    throw new Error('Failed to load pose detection model. Please check your network connection and try again.');
+  }
 }
 
 export async function detectPose(
   video: HTMLVideoElement | HTMLCanvasElement
 ): Promise<import('@tensorflow-models/pose-detection').Pose[]> {
-  if (!detector) {
-    detector = await initializePoseDetector();
-  }
+  try {
+    if (!detector) {
+      detector = await initializePoseDetector();
+    }
 
-  const poses = await detector.estimatePoses(video);
-  return poses;
+    const poses = await detector.estimatePoses(video);
+    return poses;
+  } catch (error) {
+    console.error('Pose detection error:', error);
+    throw error;
+  }
 }
 
 export function getKeypoint(

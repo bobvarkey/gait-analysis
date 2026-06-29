@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { motion } from 'framer-motion';
-import { Footprints, Hand, ArrowRight, Activity, Brain, LineChart } from 'lucide-react';
+import { Footprints, Hand, ArrowRight, Activity, Brain, LineChart, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 

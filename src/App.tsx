@@ -14,6 +14,22 @@ import GaitAnalysis from './pages/GaitAnalysis';
 import HandAnalysis from './pages/HandAnalysis';
 import IPhoneRecorder from './components/iPhoneRecorder';
 import NotFound from "./pages/NotFound";
+import ErrorBoundary from './components/ErrorBoundary';
+import { Activity } from 'lucide-react';
+
+// Loading fallback component
+const LoadingFallback = () => (
+  <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
+    <div className="text-center">
+      <div className="flex items-center justify-center mb-4">
+        <Activity className="w-10 h-10 text-blue-600 mr-3 animate-pulse" />
+        <h1 className="text-2xl font-bold text-gray-900">Movement Analysis</h1>
+      </div>
+      <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <p className="text-gray-600 mt-4">Loading...</p>
+    </div>
+  </div>
+);
 import { Patient } from './types';
 import { Activity, Footprints, Hand, Smartphone, LogOut } from 'lucide-react';
 import { useState } from 'react';
@@ -119,21 +135,23 @@ function AppContent() {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <AuthProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/gait" element={<GaitAnalysisPage />} />
-            <Route path="/hand" element={<HandAnalysisPage />} />
-            <Route path="/analysis" element={<AppContent />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </TooltipProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Index />} />
+              <Route path="/gait" element={<GaitAnalysisPage />} />
+              <Route path="/hand" element={<HandAnalysisPage />} />
+              <Route path="/analysis" element={<AppContent />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   </QueryClientProvider>
 );
 
