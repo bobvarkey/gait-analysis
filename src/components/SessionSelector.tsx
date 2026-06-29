@@ -65,6 +65,15 @@ export default function SessionSelector({ onSelectSession, selectedSessionId }: 
     });
   };
 
+  const getMetricNumber = (value: unknown, nestedKey?: string) => {
+    if (typeof value === 'number') return value;
+    if (value && typeof value === 'object' && nestedKey && nestedKey in value) {
+      const nested = (value as Record<string, unknown>)[nestedKey];
+      return typeof nested === 'number' ? nested : undefined;
+    }
+    return undefined;
+  };
+
   if (isLoading) {
     return (
       <div className="bg-white rounded-xl shadow-lg p-6">
@@ -145,8 +154,8 @@ export default function SessionSelector({ onSelectSession, selectedSessionId }: 
                 </div>
                 {session.gaitMetrics && (
                   <div className="mt-2 text-xs text-gray-400">
-                    Stride: {session.gaitMetrics.strideLength?.toFixed(2) || 'N/A'}m · 
-                    Cadence: {session.gaitMetrics.cadence?.toFixed(0) || 'N/A'} steps/min
+                    Stride: {getMetricNumber(session.gaitMetrics.strideLength, 'average')?.toFixed(2) || 'N/A'}m · 
+                    Cadence: {getMetricNumber(session.gaitMetrics.cadence, 'spm')?.toFixed(0) || 'N/A'} steps/min
                   </div>
                 )}
               </div>

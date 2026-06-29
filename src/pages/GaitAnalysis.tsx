@@ -85,15 +85,15 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
 
     // Generate sample gait metrics
     const sampleMetrics: GaitMetrics3D = {
-      strideLength: 0.65 + Math.random() * 0.1,
-      stepWidth: 0.12 + Math.random() * 0.02,
-      cadence: 95 + Math.random() * 20,
-      velocity: 1.1 + Math.random() * 0.3,
-      stepCount: Math.round(5 * 30 / 2), // Approximate steps based on duration
-      symmetry: 85 + Math.random() * 10,
-      leftSwing: 0.35 + Math.random() * 0.05,
-      rightSwing: 0.35 + Math.random() * 0.05,
-      doubleSupport: 0.20 + Math.random() * 0.05,
+      strideLength: { left: 0.62, right: 0.67, average: 0.65 + Math.random() * 0.1, unit: 'm' },
+      stepWidth: { average: 0.12 + Math.random() * 0.02, min: 0.09, max: 0.16, unit: 'm' },
+      stepHeight: { average: 0.06, unit: 'm' },
+      cadence: { spm: 95 + Math.random() * 20, estimatedSteps: Math.round(5 * 30 / 2) },
+      gaitSpeed: { average: 1.1 + Math.random() * 0.3, unit: 'm/s' },
+      jointAngles: { leftKnee: [], rightKnee: [], leftHip: [], rightHip: [] },
+      sway: { lateral: 0.03, anteroposterior: 0.02, unit: 'm' },
+      stepEvents: { left: [], right: [] },
+      calibration: { pixelToMeterRatio: 1, referenceLength: 0.45, referenceType: 'tibia' },
     };
     
     setMotionData(sampleData);
@@ -353,7 +353,7 @@ export default function GaitAnalysis({ selectedPatient }: GaitAnalysisProps) {
           {gaitMetrics && (
             <GaitMetricsSummary
               metrics={gaitMetrics}
-              duration={motionData?.duration_seconds || 5}
+              duration={motionData?.durationSeconds || 5}
             />
           )}
         </div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import React, { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -80,6 +80,9 @@ function App() {
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/" element={<Index />} />
+                <Route path="/index" element={<Navigate to="/" replace />} />
+                <Route path="/analysis" element={<GaitAnalysisPage />} />
+                <Route path="/dashboard" element={<Navigate to="/analysis" replace />} />
                 <Route path="/gait" element={<GaitAnalysisPage />} />
                 <Route path="/hand" element={<HandAnalysisPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

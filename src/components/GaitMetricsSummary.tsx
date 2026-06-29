@@ -1,4 +1,5 @@
 import { Activity, Footprints, Clock, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import type { GaitMetrics3D } from '../services/mediapipeProcessor';
 
 interface GaitMetrics {
   cadence?: number; // steps per minute
@@ -10,10 +11,19 @@ interface GaitMetrics {
 }
 
 interface GaitMetricsSummaryProps {
-  metrics: GaitMetrics | null;
+  metrics: GaitMetrics | GaitMetrics3D | null;
   duration: number;
   isLoading?: boolean;
 }
+
+const readNumber = (value: unknown, nestedKey?: string): number | undefined => {
+  if (typeof value === 'number') return value;
+  if (value && typeof value === 'object' && nestedKey && nestedKey in value) {
+    const nested = (value as Record<string, unknown>)[nestedKey];
+    return typeof nested === 'number' ? nested : undefined;
+  }
+  return undefined;
+};
 
 export default function GaitMetricsSummary({ metrics, duration, isLoading }: GaitMetricsSummaryProps) {
   if (isLoading) {
@@ -55,13 +65,22 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
     return { icon: TrendingDown, color: 'text-red-600', label: 'Needs attention' };
   };
 
-  const symmetryInfo = getSymmetryIndicator(metrics.symmetry);
+  const normalized: GaitMetrics = {
+    cadence: readNumber((metrics as Record<string, unknown>).cadence, 'spm'),
+    stepCount: readNumber((metrics as Record<string, unknown>).stepCount) ?? readNumber((metrics as Record<string, unknown>).cadence, 'estimatedSteps'),
+    symmetry: readNumber((metrics as Record<string, unknown>).symmetry),
+    strideLength: readNumber((metrics as Record<string, unknown>).strideLength, 'average'),
+    stepWidth: readNumber((metrics as Record<string, unknown>).stepWidth, 'average'),
+    velocity: readNumber((metrics as Record<string, unknown>).velocity) ?? readNumber((metrics as Record<string, unknown>).gaitSpeed, 'average'),
+  };
+
+  const symmetryInfo = getSymmetryIndicator(normalized.symmetry);
   const SymmetryIcon = symmetryInfo.icon;
 
   const primaryMetrics = [
     {
       label: 'Cadence',
-      value: metrics.cadence ? `${Math.round(metrics.cadence)}` : '--',
+      value: normalized.cadence ? `${Math.round(normalized.cadence)}` : '--',
       unit: 'steps/min',
       icon: Activity,
       color: 'text-blue-600',
@@ -69,7 +88,7 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
     },
     {
       label: 'Steps',
-      value: metrics.stepCount ? `${Math.round(metrics.stepCount)}` : '--',
+      value: normalized.stepCount ? `${Math.round(normalized.stepCount)}` : '--',
       unit: 'total',
       icon: Footprints,
       color: 'text-indigo-600',
@@ -77,7 +96,7 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
     },
     {
       label: 'Symmetry',
-      value: metrics.symmetry ? `${Math.round(metrics.symmetry)}%` : '--',
+      value: normalized.symmetry ? `${Math.round(normalized.symmetry)}%` : '--',
       unit: symmetryInfo.label,
       icon: SymmetryIcon,
       color: symmetryInfo.color,
@@ -98,15 +117,15 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
   const secondaryMetrics = [
     {
       label: 'Stride Length',
-      value: metrics.strideLength ? `${metrics.strideLength.toFixed(2)} m` : '--',
+      value: normalized.strideLength ? `${normalized.strideLength.toFixed(2)} m` : '--',
     },
     {
       label: 'Step Width',
-      value: metrics.stepWidth ? `${metrics.stepWidth.toFixed(2)} m` : '--',
+      value: normalized.stepWidth ? `${normalized.stepWidth.toFixed(2)} m` : '--',
     },
     {
       label: 'Velocity',
-      value: metrics.velocity ? `${metrics.velocity.toFixed(2)} m/s` : '--',
+      value: normalized.velocity ? `${normalized.velocity.toFixed(2)} m/s` : '--',
     },
   ];
 
@@ -125,7 +144,7 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
             >
               <div className="flex items-center justify-between mb-2">
                 <Icon className={`w-5 h-5 ${metric.color}`} />
-                {metric.label === 'Symmetry' && metrics.symmetry && (
+                {metric.label === 'Symmetry' && normalized.symmetry && (
                   <span className={`text-xs font-medium ${metric.color}`}>
                     {metric.unit}
                   </span>
@@ -159,31 +178,31 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
       </div>
 
       {/* Interpretation */}
-      {metrics.symmetry && (
+      {normalized.symmetry && (
         <div className={`mt-4 p-4 rounded-lg ${
-          metrics.symmetry >= 90 ? 'bg-green-50 border border-green-200' :
-          metrics.symmetry >= 70 ? 'bg-yellow-50 border border-yellow-200' :
+          normalized.symmetry >= 90 ? 'bg-green-50 border border-green-200' :
+          normalized.symmetry >= 70 ? 'bg-yellow-50 border border-yellow-200' :
           'bg-red-50 border border-red-200'
         }`}>
           <div className="flex items-start gap-2">
             <SymmetryIcon className={`w-5 h-5 mt-0.5 ${symmetryInfo.color}`} />
             <div>
               <p className={`text-sm font-medium ${
-                metrics.symmetry >= 90 ? 'text-green-800' :
-                metrics.symmetry >= 70 ? 'text-yellow-800' :
+                normalized.symmetry >= 90 ? 'text-green-800' :
+                normalized.symmetry >= 70 ? 'text-yellow-800' :
                 'text-red-800'
               }`}>
-                {metrics.symmetry >= 90 ? 'Excellent Symmetry' :
-                 metrics.symmetry >= 70 ? 'Moderate Symmetry' :
+                {normalized.symmetry >= 90 ? 'Excellent Symmetry' :
+                 normalized.symmetry >= 70 ? 'Moderate Symmetry' :
                  'Asymmetry Detected'}
               </p>
               <p className={`text-xs mt-1 ${
-                metrics.symmetry >= 90 ? 'text-green-600' :
-                metrics.symmetry >= 70 ? 'text-yellow-600' :
+                normalized.symmetry >= 90 ? 'text-green-600' :
+                normalized.symmetry >= 70 ? 'text-yellow-600' :
                 'text-red-600'
               }`}>
-                {metrics.symmetry >= 90 ? 'Walking pattern shows good bilateral coordination.' :
-                 metrics.symmetry >= 70 ? 'Some asymmetry in gait pattern may indicate compensatory movements.' :
+                {normalized.symmetry >= 90 ? 'Walking pattern shows good bilateral coordination.' :
+                 normalized.symmetry >= 70 ? 'Some asymmetry in gait pattern may indicate compensatory movements.' :
                  'Significant asymmetry may warrant clinical evaluation.'}
               </p>
             </div>

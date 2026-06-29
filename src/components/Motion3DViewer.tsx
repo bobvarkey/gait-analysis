@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
-import { motion } from '../services/freemocapApi';
-import { MotionCaptureResult } from '../services/mediapipeProcessor';
+import type { MotionCaptureData } from '../services/freemocapApi';
+import type { MotionCaptureResult } from '../services/mediapipeProcessor';
 import { Download, FileJson, FileSpreadsheet, ChevronLeft, ChevronRight } from 'lucide-react';
 
+type MotionData = MotionCaptureData | MotionCaptureResult;
+
+interface ViewerJoint {
+  x: number;
+  y: number;
+  z: number;
+  confidence: number;
+}
+
 interface Motion3DViewerProps {
-  motionData: motion.MotionCaptureData | MotionCaptureResult | null;
+  motionData: MotionData | null;
   width?: number;
   height?: number;
   autoPlay?: boolean;
@@ -42,6 +51,39 @@ const JOINT_COLORS: Record<string, number> = {
 
 const BONE_COLOR = 0x8ab4c8;
 const DEFAULT_JOINT_COLOR = 0xc8d8e8;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === 'object');
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  isRecord(value) ? value : {};
+
+const toNumber = (value: unknown, fallback = 0): number => {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : fallback;
+};
+
+const normalizeJoint = (joint: unknown): ViewerJoint | null => {
+  if (!isRecord(joint)) return null;
+
+  return {
+    x: toNumber(joint.x),
+    y: toNumber(joint.y),
+    z: toNumber(joint.z),
+    confidence: toNumber(joint.confidence ?? joint.visibility, 0),
+  };
+};
+
+const getFps = (data: MotionData): number => toNumber(asRecord(data).fps, 30) || 30;
+const getDurationSeconds = (data: MotionData): number =>
+  toNumber(asRecord(data).duration_seconds ?? asRecord(data).durationSeconds, 0);
+const getSessionId = (data: MotionData): string =>
+  String(asRecord(data).session_id ?? asRecord(data).sessionId ?? 'unknown');
+
+const usesCamelCaseJoints = (data: MotionData): boolean => {
+  const firstFrame = data.frames[0];
+  return Boolean(firstFrame?.joints && 'leftShoulder' in firstFrame.joints);
+};
 
 const freemocapConnections = [
   ['left_shoulder', 'right_shoulder'],
@@ -121,7 +163,7 @@ export default function Motion3DViewer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const sessionId = String((motionData as Record<string, unknown>).session_id || (motionData as Record<string, unknown>).sessionId || 'motion');
+    const sessionId = getSessionId(motionData) || 'motion';
     a.download = `motion-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
@@ -132,8 +174,9 @@ export default function Motion3DViewer({
     if (!motionData || !motionData.frames.length) return;
 
     const mediaPipe = isMediaPipeFormat(motionData);
-    const jointNames = mediaPipe 
-      ? (motionData as Record<string, unknown>).jointNames as string[]
+    const motionRecord = asRecord(motionData);
+    const jointNames = mediaPipe && Array.isArray(motionRecord.jointNames)
+      ? motionRecord.jointNames as string[]
       : Object.keys(motionData.frames[0].joints);
     
     // Build CSV header
@@ -141,12 +184,11 @@ export default function Motion3DViewer({
     
     // Build CSV rows
     const rows = motionData.frames.map((frame, idx) => {
-      const timestamp = frame.timestamp || (idx / ((motionData as Record<string, unknown>).fps || 30));
+      const timestamp = toNumber(frame.timestamp, idx / getFps(motionData));
       const joints = jointNames.map(jointName => {
-        const joint = frame.joints[jointName];
+        const joint = normalizeJoint(frame.joints[jointName]);
         if (!joint) return ['0', '0', '0', '0'];
-        const confidence = 'confidence' in joint ? joint.confidence : (joint as { visibility?: number }).visibility || 0;
-        return [joint.x.toFixed(4), joint.y.toFixed(4), joint.z.toFixed(4), confidence.toFixed(4)];
+        return [joint.x.toFixed(4), joint.y.toFixed(4), joint.z.toFixed(4), joint.confidence.toFixed(4)];
       }).flat();
       return [idx.toString(), timestamp.toFixed(3), ...joints];
     });
@@ -156,7 +198,7 @@ export default function Motion3DViewer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const sessionId = String((motionData as Record<string, unknown>).session_id || (motionData as Record<string, unknown>).sessionId || 'motion');
+    const sessionId = getSessionId(motionData) || 'motion';
     a.download = `motion-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
@@ -327,7 +369,7 @@ export default function Motion3DViewer({
       skeletonRef.current.remove(child);
     }
 
-    const connections = isMediaPipeFormat(motionData) ? mediaPipeConnections : freemocapConnections;
+    const connections = usesCamelCaseJoints(motionData) ? mediaPipeConnections : freemocapConnections;
 
     connections.forEach(([parentJoint, childJoint]) => {
       [parentJoint, childJoint].forEach((name) => {
@@ -367,13 +409,16 @@ export default function Motion3DViewer({
     if (!frame) return;
 
     const scale = 2;
-    Object.entries(frame.joints).forEach(([jointName, joint]) => {
+    Object.entries(frame.joints).forEach(([jointName, jointValue]) => {
+      const joint = normalizeJoint(jointValue);
+      if (!joint) return;
+
       const jointMesh = skeletonRef.current?.getObjectByName(jointName);
       if (jointMesh instanceof THREE.Mesh) {
         jointMesh.position.set(joint.x * scale, -joint.y * scale + 1, joint.z * scale);
 
         const mat = jointMesh.material as THREE.MeshStandardMaterial;
-        const confidence = 'confidence' in joint ? joint.confidence : joint.visibility;
+        const confidence = joint.confidence;
         const baseColor = JOINT_COLORS[jointName] ?? DEFAULT_JOINT_COLOR;
 
         if (confidence > 0.8) {
@@ -392,7 +437,7 @@ export default function Motion3DViewer({
       }
     });
 
-    const connections = isMediaPipeFormat(motionData) ? mediaPipeConnections : freemocapConnections;
+    const connections = usesCamelCaseJoints(motionData) ? mediaPipeConnections : freemocapConnections;
     connections.forEach(([parentJoint, childJoint]) => {
       const parentMesh = skeletonRef.current?.getObjectByName(parentJoint);
       const childMesh = skeletonRef.current?.getObjectByName(childJoint);
@@ -511,9 +556,9 @@ export default function Motion3DViewer({
     );
   }
 
-  const fps = ((motionData.fps || (motionData as Record<string, unknown>).fps) || 0).toFixed(1);
-  const duration = ((motionData.duration_seconds || (motionData as Record<string, unknown>).durationSeconds) || 0).toFixed(1);
-  const sessionId = String((motionData.session_id || (motionData as Record<string, unknown>).sessionId || 'unknown')).slice(0, 8);
+  const fps = getFps(motionData).toFixed(1);
+  const duration = getDurationSeconds(motionData).toFixed(1);
+  const sessionId = getSessionId(motionData).slice(0, 8);
 
   return (
     <div className="relative select-none" style={{ width, height }}>
