@@ -196,6 +196,7 @@ export function generateGaitMotion(
     });
 
     frames.push({
+      frameNumber: i,
       timestamp: t,
       joints,
     });
@@ -204,9 +205,15 @@ export function generateGaitMotion(
   return {
     frames,
     fps,
-    duration_seconds: durationSeconds,
-    session_id: `sample_${Date.now()}`,
+    durationSeconds,
+    frameCount: frames.length,
+    sessionId: `sample_${Date.now()}`,
     jointNames: JOINT_NAMES,
+    metadata: {
+      source: 'sample',
+      modelComplexity: 2,
+      processingPipeline: 'synthetic-gait-generator',
+    },
   };
 }
 
@@ -267,6 +274,7 @@ export function generateHandMotion(
     });
 
     frames.push({
+      frameNumber: i,
       timestamp: t,
       joints,
     });
@@ -275,9 +283,15 @@ export function generateHandMotion(
   return {
     frames,
     fps,
-    duration_seconds: durationSeconds,
-    session_id: `hand_sample_${Date.now()}`,
+    durationSeconds,
+    frameCount: frames.length,
+    sessionId: `hand_sample_${Date.now()}`,
     jointNames: JOINT_NAMES,
+    metadata: {
+      source: 'sample',
+      modelComplexity: 2,
+      processingPipeline: 'synthetic-hand-generator',
+    },
   };
 }
 
@@ -351,6 +365,7 @@ function parseCSV(csv: string): MotionCaptureResult {
     });
 
     frames.push({
+      frameNumber: i - 1,
       timestamp: parseFloat(row['timestamp'] || `${i / 30}`),
       joints,
     });
@@ -359,8 +374,14 @@ function parseCSV(csv: string): MotionCaptureResult {
   return {
     frames,
     fps: 30, // Default
-    duration_seconds: frames.length / 30,
-    session_id: `uploaded_${Date.now()}`,
+    durationSeconds: frames.length / 30,
+    frameCount: frames.length,
+    sessionId: `uploaded_${Date.now()}`,
     jointNames,
+    metadata: {
+      source: 'upload',
+      modelComplexity: 2,
+      processingPipeline: 'csv-parser',
+    },
   };
 }
