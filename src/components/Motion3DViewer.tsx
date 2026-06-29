@@ -55,6 +55,9 @@ const DEFAULT_JOINT_COLOR = 0xc8d8e8;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === 'object');
 
+const asRecord = (value: unknown): Record<string, unknown> =>
+  isRecord(value) ? value : {};
+
 const toNumber = (value: unknown, fallback = 0): number => {
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : fallback;
@@ -71,11 +74,11 @@ const normalizeJoint = (joint: unknown): ViewerJoint | null => {
   };
 };
 
-const getFps = (data: MotionData): number => toNumber((data as Record<string, unknown>).fps, 30) || 30;
+const getFps = (data: MotionData): number => toNumber(asRecord(data).fps, 30) || 30;
 const getDurationSeconds = (data: MotionData): number =>
-  toNumber((data as Record<string, unknown>).duration_seconds ?? (data as Record<string, unknown>).durationSeconds, 0);
+  toNumber(asRecord(data).duration_seconds ?? asRecord(data).durationSeconds, 0);
 const getSessionId = (data: MotionData): string =>
-  String((data as Record<string, unknown>).session_id ?? (data as Record<string, unknown>).sessionId ?? 'unknown');
+  String(asRecord(data).session_id ?? asRecord(data).sessionId ?? 'unknown');
 
 const usesCamelCaseJoints = (data: MotionData): boolean => {
   const firstFrame = data.frames[0];
@@ -160,7 +163,7 @@ export default function Motion3DViewer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const sessionId = String((motionData as Record<string, unknown>).session_id || (motionData as Record<string, unknown>).sessionId || 'motion');
+    const sessionId = getSessionId(motionData) || 'motion';
     a.download = `motion-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
@@ -171,8 +174,9 @@ export default function Motion3DViewer({
     if (!motionData || !motionData.frames.length) return;
 
     const mediaPipe = isMediaPipeFormat(motionData);
-    const jointNames = mediaPipe && Array.isArray((motionData as Record<string, unknown>).jointNames)
-      ? (motionData as Record<string, unknown>).jointNames as string[]
+    const motionRecord = asRecord(motionData);
+    const jointNames = mediaPipe && Array.isArray(motionRecord.jointNames)
+      ? motionRecord.jointNames as string[]
       : Object.keys(motionData.frames[0].joints);
     
     // Build CSV header
@@ -194,7 +198,7 @@ export default function Motion3DViewer({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const sessionId = String((motionData as Record<string, unknown>).session_id || (motionData as Record<string, unknown>).sessionId || 'motion');
+    const sessionId = getSessionId(motionData) || 'motion';
     a.download = `motion-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);

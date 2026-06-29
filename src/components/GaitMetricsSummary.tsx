@@ -188,7 +188,7 @@ export default function GaitMetricsSummary({ metrics, duration, isLoading }: Gai
             <SymmetryIcon className={`w-5 h-5 mt-0.5 ${symmetryInfo.color}`} />
             <div>
               <p className={`text-sm font-medium ${
-                metrics.symmetry >= 90 ? 'text-green-800' :
+                normalized.symmetry >= 90 ? 'text-green-800' :
                 normalized.symmetry >= 70 ? 'text-yellow-800' :
                 'text-red-800'
               }`}>
