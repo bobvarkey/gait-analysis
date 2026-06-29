@@ -1,16 +1,27 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Footprints, Hand, ArrowRight, Activity, Brain, LineChart, Loader2, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Footprints, Hand, ArrowRight, Activity, CheckCircle, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { isTensorFlowSupported } from '@/lib/poseDetection';
 
-const Index = () => {
-  const [tfSupported, setTfSupported] = useState<boolean | null>(null);
+// Simple function to check WebGL availability
+function checkWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    return gl !== null;
+  } catch {
+    return false;
+  }
+}
+
+const Index: React.FC = () => {
+  const [webglSupported, setWebglSupported] = useState<boolean | null>(null);
 
   useEffect(() => {
-    setTfSupported(isTensorFlowSupported());
+    // Check WebGL after mount (client-side only)
+    setWebglSupported(checkWebGL());
   }, []);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
@@ -24,14 +35,18 @@ const Index = () => {
             transition={{ duration: 0.6 }}
             className="text-center max-w-3xl mx-auto"
           >
-            {/* TensorFlow Status Banner */}
-            {tfSupported !== null && (
-              <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full mb-6 ${
-                tfSupported 
-                  ? 'bg-green-500/10 border border-green-500/20' 
-                  : 'bg-yellow-500/10 border border-yellow-500/20'
-              }`} >
-                {tfSupported ? (
+            {/* WebGL Status Banner */}
+            {webglSupported !== null && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full mb-6 ${
+                  webglSupported 
+                    ? 'bg-green-500/10 border border-green-500/20' 
+                    : 'bg-yellow-500/10 border border-yellow-500/20'
+                }`}
+              >
+                {webglSupported ? (
                   <>
                     <CheckCircle className="h-4 w-4 text-green-500" />
                     <span className="text-sm text-green-600 font-medium">AI Pose Detection Ready</span>
@@ -42,24 +57,23 @@ const Index = () => {
                     <span className="text-sm text-yellow-600 font-medium">Limited Mode - WebGL Unavailable</span>
                   </>
                 )}
-              </div>
+              </motion.div>
             )}
-            
+
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
-              <Brain className="h-4 w-4 text-primary" />
-              <span className="text-sm text-primary font-medium">AI-Powered Analysis</span>
+              <Activity className="h-4 w-4 text-primary" />
+              <span className="text-sm text-primary font-medium">Movement Analysis</span>
             </div>
             
             <h1 className="text-4xl md:text-5xl font-bold mb-6">
-              <span className="text-gradient">Movement Analysis</span>
+              <span className="text-gradient">Gait & Hand Analysis</span>
               <br />
               <span className="text-foreground">Made Simple</span>
             </h1>
             
             <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto">
-              Advanced gait and movement analysis using TensorFlow MoveNet. 
-              Capture video and get instant metrics for walking speed, balance, 
-              and movement quality assessment.
+              Advanced movement analysis for clinical assessment. Capture video and get instant metrics 
+              for walking speed, balance, and movement quality.
             </p>
           </motion.div>
 
@@ -91,19 +105,19 @@ const Index = () => {
                         Walking speed & cadence
                       </li>
                       <li className="flex items-center gap-2">
-                        <LineChart className="h-4 w-4 text-primary" />
+                        <Activity className="h-4 w-4 text-primary" />
                         Step & stride length
                       </li>
                       <li className="flex items-center gap-2">
-                        <Brain className="h-4 w-4 text-primary" />
+                        <Activity className="h-4 w-4 text-primary" />
                         Balance & symmetry score
                       </li>
                     </ul>
 
-                    <Button variant="ghost" className="group-hover:text-primary p-0">
+                    <button className="flex items-center gap-2 text-primary font-medium hover:text-primary/80 transition-colors">
                       Start Analysis
-                      <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                    </Button>
+                      <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -130,19 +144,19 @@ const Index = () => {
                         Amplitude measurement
                       </li>
                       <li className="flex items-center gap-2">
-                        <LineChart className="h-4 w-4 text-primary" />
+                        <Activity className="h-4 w-4 text-primary" />
                         Frequency analysis
                       </li>
                       <li className="flex items-center gap-2">
-                        <Brain className="h-4 w-4 text-primary" />
+                        <Activity className="h-4 w-4 text-primary" />
                         Cogwheeling detection
                       </li>
                     </ul>
 
-                    <Button variant="ghost" className="group-hover:text-primary p-0">
+                    <button className="flex items-center gap-2 text-primary font-medium hover:text-primary/80 transition-colors">
                       Start Analysis
-                      <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                    </Button>
+                      <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                    </button>
                   </div>
                 </div>
               </div>
