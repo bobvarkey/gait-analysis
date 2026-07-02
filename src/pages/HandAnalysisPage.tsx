@@ -50,6 +50,22 @@ export const HandAnalysisPage: React.FC = () => {
   const [currentHand, setCurrentHand] = useState<'left' | 'right'>('right');
   const [sessions, setSessions] = useState<AnalysisSession[]>([]);
   const [compareSessions, setCompareSessions] = useState<[AnalysisSession | null, AnalysisSession | null]>([null, null]);
+  const [guidedResults, setGuidedResults] = useState<MovementResult[]>([]);
+
+  const handleGuidedComplete = useCallback((results: MovementResult[]) => {
+    setGuidedResults(results);
+  }, []);
+
+  const startGuided = useCallback(() => {
+    setGuidedResults([]);
+    setStage('guided');
+  }, []);
+
+  const exitGuided = useCallback(() => {
+    guidedResults.forEach(r => URL.revokeObjectURL(r.videoUrl));
+    setGuidedResults([]);
+    setStage('record');
+  }, [guidedResults]);
 
   const handleRecordingComplete = useCallback((blob: Blob, url: string) => {
     setVideoBlob(blob);
