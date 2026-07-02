@@ -1,0 +1,288 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+
+export interface PreAssessmentCheckProps {
+  onReady: () => void;
+  onCancel?: () => void;
+}
+
+type CheckStatus = 'pending' | 'pass' | 'fail';
+
+interface AutoCheck {
+  key: 'lighting' | 'stability';
+  label: string;
+  status: CheckStatus;
+  hint: string;
+}
+
+/**
+ * Runs quick automated quality checks on the camera feed (lighting + stability)
+ * and asks the user to visually confirm framing checks (full body visible,
+ * appropriate distance, facing the correct direction). Only when every check
+ * passes does the "Begin Assessment" button unlock.
+ */
+export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady, onCancel }) => {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastBrightnessRef = useRef<number[]>([]);
+
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [autoChecks, setAutoChecks] = useState<Record<AutoCheck['key'], AutoCheck>>({
+    lighting: { key: 'lighting', label: 'Lighting is sufficient', status: 'pending', hint: 'Analyzing…' },
+    stability: { key: 'stability', label: 'Camera is stable', status: 'pending', hint: 'Hold the device still…' },
+  });
+
+  const [manualChecks, setManualChecks] = useState({
+    fullBody: false,
+    distance: false,
+    facing: false,
+  });
+
+  // Start camera
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.onloadedmetadata = () => setReady(true);
+        }
+      } catch (err) {
+        console.error('Camera error:', err);
+        setCameraError('Unable to access camera. Please grant permission and reload.');
+      }
+    })();
+    return () => {
+      cancelled = true;
+      streamRef.current?.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  // Sample frames to compute lighting + stability
+  useEffect(() => {
+    if (!ready) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    canvas.width = 64;
+    canvas.height = 48;
+
+    let stopped = false;
+    let lastSample = 0;
+
+    const tick = (t: number) => {
+      if (stopped) return;
+      if (t - lastSample > 250 && video.readyState >= 2) {
+        lastSample = t;
+        try {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          let sum = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          }
+          const avg = sum / (data.length / 4); // 0–255
+
+          const arr = lastBrightnessRef.current;
+          arr.push(avg);
+          if (arr.length > 10) arr.shift();
+
+          // Lighting
+          const lightingPass = avg >= 70 && avg <= 235;
+          const lightingHint = avg < 70
+            ? 'Too dark — increase the lighting in the room.'
+            : avg > 235
+            ? 'Too bright / overexposed — reduce direct light on the camera.'
+            : 'Lighting looks good.';
+
+          // Stability: frame-to-frame brightness variance (proxy for camera shake)
+          let variance = 0;
+          if (arr.length >= 4) {
+            const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+            variance = arr.reduce((a, b) => a + (b - mean) ** 2, 0) / arr.length;
+          }
+          const stabilityPass = arr.length >= 4 && variance < 25;
+          const stabilityHint = arr.length < 4
+            ? 'Hold the device still…'
+            : stabilityPass
+            ? 'Camera is stable.'
+            : 'Camera is moving — place it on a stable surface.';
+
+          setAutoChecks(prev => ({
+            lighting: {
+              ...prev.lighting,
+              status: lightingPass ? 'pass' : 'fail',
+              hint: lightingHint,
+            },
+            stability: {
+              ...prev.stability,
+              status: stabilityPass ? 'pass' : 'fail',
+              hint: stabilityHint,
+            },
+          }));
+        } catch {
+          /* ignore frame sample errors */
+        }
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      stopped = true;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [ready]);
+
+  const allAutoPass = autoChecks.lighting.status === 'pass' && autoChecks.stability.status === 'pass';
+  const allManualPass = manualChecks.fullBody && manualChecks.distance && manualChecks.facing;
+  const canBegin = allAutoPass && allManualPass;
+
+  const handleBegin = useCallback(() => {
+    // Stop preview stream before handing off so the assessment can acquire it.
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    onReady();
+  }, [onReady]);
+
+  if (cameraError) {
+    return (
+      <div className="glass-card p-6 text-center">
+        <AlertTriangle className="h-8 w-8 text-yellow-500 mx-auto mb-3" />
+        <p className="font-medium">{cameraError}</p>
+        {onCancel && (
+          <Button variant="outline" onClick={onCancel} className="mt-4">Back</Button>
+        )}
+      </div>
+    );
+  }
+
+  const StatusIcon = ({ status }: { status: CheckStatus }) => {
+    if (status === 'pass') return <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0" />;
+    if (status === 'fail') return <XCircle className="h-5 w-5 text-destructive shrink-0" />;
+    return <Loader2 className="h-5 w-5 text-muted-foreground animate-spin shrink-0" />;
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="glass-card p-4">
+        <h3 className="font-semibold">Pre-Assessment Quality Check</h3>
+        <p className="text-sm text-muted-foreground">
+          We need to verify your setup before the assessment begins. Adjust anything that fails.
+        </p>
+      </div>
+
+      <div className="video-container relative w-full aspect-video bg-muted rounded-lg overflow-hidden">
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="w-full h-full object-cover"
+          style={{ transform: 'scaleX(-1)' }}
+        />
+        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Full-body silhouette guide */}
+        <svg
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-60"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          <ellipse cx="50" cy="14" rx="5" ry="6" fill="none" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="50" y1="20" x2="50" y2="50" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="50" y1="28" x2="36" y2="42" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="50" y1="28" x2="64" y2="42" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="50" y1="50" x2="42" y2="78" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="50" y1="50" x2="58" y2="78" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="42" y1="78" x2="42" y2="94" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+          <line x1="58" y1="78" x2="58" y2="94" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
+        </svg>
+
+        <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-card/80 backdrop-blur-sm border border-border/50">
+          <span className="text-xs font-medium">Align yourself with the outline</span>
+        </div>
+      </div>
+
+      {/* Automatic checks */}
+      <div className="glass-card p-4 space-y-3">
+        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Automatic checks</p>
+        {(Object.values(autoChecks) as AutoCheck[]).map(c => (
+          <div key={c.key} className="flex items-start gap-3">
+            <StatusIcon status={c.status} />
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm">{c.label}</p>
+              <p className={`text-xs ${c.status === 'fail' ? 'text-destructive' : 'text-muted-foreground'}`}>
+                {c.hint}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Manual visual checks */}
+      <div className="glass-card p-4 space-y-3">
+        <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Confirm your setup</p>
+
+        {[
+          { key: 'fullBody' as const, label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. If not, move farther back.' },
+          { key: 'distance' as const, label: 'I am at an appropriate distance', hint: 'You should roughly fill the silhouette without being cut off.' },
+          { key: 'facing' as const, label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
+        ].map(item => (
+          <label key={item.key} className="flex items-start gap-3 cursor-pointer">
+            <Checkbox
+              checked={manualChecks[item.key]}
+              onCheckedChange={(v) => setManualChecks(prev => ({ ...prev, [item.key]: v === true }))}
+              className="mt-0.5"
+            />
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm">{item.label}</p>
+              <p className="text-xs text-muted-foreground">{item.hint}</p>
+            </div>
+          </label>
+        ))}
+      </div>
+
+      {!canBegin && (
+        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3 flex items-start gap-2">
+          <AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
+          <p className="text-sm text-yellow-600">
+            Resolve every item above to unlock the assessment.
+          </p>
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        <Button onClick={handleBegin} disabled={!canBegin} size="lg" className="flex-1">
+          <Play className="h-5 w-5 mr-2" />
+          Begin Assessment
+        </Button>
+        {onCancel && (
+          <Button onClick={onCancel} variant="ghost" size="lg">Cancel</Button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default PreAssessmentCheck;
