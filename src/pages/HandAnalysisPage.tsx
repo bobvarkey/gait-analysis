@@ -1,11 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Hand, Upload, RotateCcw, AlertTriangle, Loader2, GitCompare, Trash2, Plus } from 'lucide-react';
+import { Hand, Upload, RotateCcw, AlertTriangle, Loader2, GitCompare, Trash2, Plus, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { GuidedAssessment, type MovementResult } from '@/components/GuidedAssessment';
+import { GuidedAssessmentSummary } from '@/components/GuidedAssessmentSummary';
 
 // Lazy load heavy components
 const VideoRecorder = React.lazy(() => import('@/components/VideoRecorder').then(m => ({ default: m.VideoRecorder })));
+
 
 // Check WebGL
 function checkWebGL(): boolean {
