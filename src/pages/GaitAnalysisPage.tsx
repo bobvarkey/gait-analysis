@@ -163,7 +163,7 @@ export const GaitAnalysisPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
         <AnimatePresence mode="wait">
           {/* Recording Stage */}
           {stage === 'record' && (
@@ -189,61 +189,60 @@ export const GaitAnalysisPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold mb-2">Capture Walking Video</h2>
-                <p className="text-muted-foreground">
+              <div className="mb-2">
+                <h2 className="text-2xl font-bold mb-1">Capture Walking Video</h2>
+                <p className="text-sm text-muted-foreground">
                   Record 10-15 seconds of walking for accurate analysis
                 </p>
               </div>
 
-              <React.Suspense fallback={<div className="aspect-video bg-muted rounded-lg flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
-                <VideoRecorder
-                  onRecordingComplete={handleRecordingComplete}
-                  isAnalyzing={isAnalyzing}
-                  mode="gait"
-                />
-              </React.Suspense>
+              {/* Split workspace: camera left, upload + tips right */}
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+                <React.Suspense fallback={<div className="aspect-video bg-muted rounded-lg flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+                  <VideoRecorder
+                    onRecordingComplete={handleRecordingComplete}
+                    isAnalyzing={isAnalyzing}
+                    mode="gait"
+                  />
+                </React.Suspense>
 
-              <div className="flex items-center gap-4">
-                <div className="flex-1 h-px bg-border" />
-                <span className="text-sm text-muted-foreground">or</span>
-                <div className="flex-1 h-px bg-border" />
+                <div className="space-y-4">
+                  <label className="glass-card p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 transition-all">
+                    <input
+                      type="file"
+                      accept="video/*"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                    <Upload className="h-7 w-7 text-primary mb-2" />
+                    <span className="text-sm font-medium">Upload existing video</span>
+                    <span className="text-xs text-muted-foreground mt-1">MP4, WebM, or MOV</span>
+                  </label>
+
+                  <div className="glass-card p-4">
+                    <h3 className="font-medium mb-3 text-sm uppercase tracking-wide text-muted-foreground">Tips for best results</h3>
+                    <ul className="space-y-2 text-sm">
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Use landscape orientation for full-body capture
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Ensure good lighting and an uncluttered background
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Walk naturally at your normal pace
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Capture from a side view for best gait analysis
+                      </li>
+                    </ul>
+                  </div>
+                </div>
               </div>
 
-              <label className="glass-card p-8 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
-                <input
-                  type="file"
-                  accept="video/*"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-                <Upload className="h-8 w-8 text-muted-foreground mb-3" />
-                <span className="text-sm font-medium">Upload existing video</span>
-                <span className="text-xs text-muted-foreground mt-1">MP4, WebM, or MOV</span>
-              </label>
-
-              {/* Tips */}
-              <div className="glass-card p-4">
-                <h3 className="font-medium mb-3">Tips for best results:</h3>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Use landscape orientation for full-body capture
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Ensure good lighting and clear background
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Walk naturally at your normal pace
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Capture from side view for best gait analysis
-                  </li>
-                </ul>
-              </div>
             </motion.div>
           )}
 

@@ -278,61 +278,74 @@ export const HandAnalysisPage: React.FC = () => {
               </div>
 
 
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold mb-2">Capture {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} Hand Movement</h2>
-                <p className="text-muted-foreground">
+              <div className="mb-2">
+                <h2 className="text-2xl font-bold mb-1">Capture {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} Hand Movement</h2>
+                <p className="text-sm text-muted-foreground">
                   Record repetitive hand movements for amplitude and frequency analysis
                 </p>
               </div>
 
-              <React.Suspense fallback={<div className="aspect-video bg-muted rounded-lg flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
-                <VideoRecorder
-                  onRecordingComplete={handleRecordingComplete}
-                  isAnalyzing={isAnalyzing}
-                  mode="hand"
-                />
-              </React.Suspense>
+              {/* Split workspace: camera on the left, upload + guidelines on the right */}
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+                <React.Suspense fallback={<div className="aspect-video bg-muted rounded-lg flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
+                  <VideoRecorder
+                    onRecordingComplete={handleRecordingComplete}
+                    isAnalyzing={isAnalyzing}
+                    mode="hand"
+                  />
+                </React.Suspense>
 
-              <div className="flex items-center gap-4">
-                <div className="flex-1 h-px bg-border" />
-                <span className="text-sm text-muted-foreground">or</span>
-                <div className="flex-1 h-px bg-border" />
+                <div className="space-y-4">
+                  <label className="glass-card p-6 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10 transition-all">
+                    <input
+                      type="file"
+                      accept="video/*"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                    <Upload className="h-7 w-7 text-primary mb-2" />
+                    <span className="text-sm font-medium">Upload existing video</span>
+                    <span className="text-xs text-muted-foreground mt-1">MP4, WebM, or MOV</span>
+                  </label>
+
+                  <div className="glass-card p-4">
+                    <h3 className="font-medium mb-3 text-sm uppercase tracking-wide text-muted-foreground">Recording Guidelines</h3>
+                    <ul className="space-y-2 text-sm">
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Keep both hands clearly inside the highlighted box
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Perform repetitive movements (finger tapping, pronation-supination)
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Ensure good, even lighting for accurate tracking
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <span className="text-primary mt-0.5">•</span>
+                        Record for at least 10 seconds for frequency analysis
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Placeholder slots for exercise demo GIFs */}
+                  <div className="grid grid-cols-2 gap-3">
+                    {['Finger Tap', 'Pronation-Supination'].map((label) => (
+                      <div
+                        key={label}
+                        className="aspect-square rounded-lg border border-dashed border-border/60 bg-muted/20 flex flex-col items-center justify-center text-center px-2"
+                      >
+                        <Hand className="h-6 w-6 text-primary/60 mb-1" />
+                        <span className="text-xs font-medium">{label}</span>
+                        <span className="text-[10px] text-muted-foreground">demo coming soon</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
 
-              <label className="glass-card p-8 flex flex-col items-center justify-center cursor-pointer hover:border-primary/50 transition-colors">
-                <input
-                  type="file"
-                  accept="video/*"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
-                <Upload className="h-8 w-8 text-muted-foreground mb-3" />
-                <span className="text-sm font-medium">Upload existing video</span>
-                <span className="text-xs text-muted-foreground mt-1">MP4, WebM, or MOV</span>
-              </label>
-
-              {/* Tips */}
-              <div className="glass-card p-4">
-                <h3 className="font-medium mb-3">Recording Guidelines:</h3>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Position hands clearly in frame throughout recording
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Perform repetitive movements (finger tapping, pronation-supination)
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Ensure good lighting for accurate tracking
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-primary">•</span>
-                    Record for at least 10 seconds for frequency analysis
-                  </li>
-                </ul>
-              </div>
 
               {/* Previous Sessions */}
               {sessions.length > 0 && (
