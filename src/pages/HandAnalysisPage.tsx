@@ -59,7 +59,7 @@ export const HandAnalysisPage: React.FC = () => {
 
   const startGuided = useCallback(() => {
     setGuidedResults([]);
-    setStage('guided');
+    setStage('precheck');
   }, []);
 
   const exitGuided = useCallback(() => {
