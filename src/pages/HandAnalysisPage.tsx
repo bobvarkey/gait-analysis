@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { GuidedAssessment, type MovementResult } from '@/components/GuidedAssessment';
 import { GuidedAssessmentSummary } from '@/components/GuidedAssessmentSummary';
+import { PreAssessmentCheck } from '@/components/PreAssessmentCheck';
 
 // Lazy load heavy components
 const VideoRecorder = React.lazy(() => import('@/components/VideoRecorder').then(m => ({ default: m.VideoRecorder })));
