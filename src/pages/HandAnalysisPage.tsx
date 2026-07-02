@@ -479,6 +479,32 @@ export const HandAnalysisPage: React.FC = () => {
             </motion.div>
           )}
 
+          {/* Pre-Assessment Quality Check */}
+          {stage === 'precheck' && (
+            <motion.div
+              key="precheck"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Setup Check</h2>
+                  <p className="text-sm text-muted-foreground">Verify recording conditions before starting.</p>
+                </div>
+                <Button variant="ghost" onClick={exitGuided}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Exit
+                </Button>
+              </div>
+              <PreAssessmentCheck
+                onReady={() => setStage('guided')}
+                onCancel={exitGuided}
+              />
+            </motion.div>
+          )}
+
           {/* Guided Assessment Stage */}
           {stage === 'guided' && (
             <motion.div
