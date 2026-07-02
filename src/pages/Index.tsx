@@ -86,7 +86,8 @@ const Index: React.FC = () => {
           >
             {/* Gait Analysis Card */}
             <Link to="/gait" className="group">
-              <div className="glass-card p-6 h-full transition-all duration-300 hover:border-primary/50 hover:shadow-lg hover:shadow-primary/10">
+              <div className="glass-card p-6 h-full transition-all duration-300 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/20 hover:-translate-y-1">
+
                 <div className="flex items-start gap-4">
                   <div className="p-3 rounded-xl bg-primary/10 group-hover:bg-primary/20 transition-colors">
                     <Footprints className="h-8 w-8 text-primary" />
