@@ -290,7 +290,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
       <div className="flex gap-3">
         <Button onClick={handleBegin} disabled={!canBegin} size="lg" className="flex-1">
           <Play className="h-5 w-5 mr-2" />
-          Begin Assessment
+          {beginLabel}
         </Button>
         {onCancel && (
           <Button onClick={onCancel} variant="ghost" size="lg">Cancel</Button>
