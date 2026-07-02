@@ -191,6 +191,24 @@ export const GaitAnalysisPage: React.FC = () => {
                 </div>
               )}
 
+              {/* Guided Walking Assessment launcher */}
+              <div className="glass-card p-4 flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <ListChecks className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">Guided Walking Assessment</p>
+                    <p className="text-xs text-muted-foreground">
+                      Step-by-step: quality check, 3-second countdown, guided cues, automatic stop, then analysis.
+                    </p>
+                  </div>
+                </div>
+                <Button onClick={() => setStage('precheck')} size="sm">Start</Button>
+              </div>
+
+
+
               <div className="mb-2">
                 <h2 className="text-2xl font-bold mb-1">Capture Walking Video</h2>
                 <p className="text-sm text-muted-foreground">
