@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { GuidedAssessment, type MovementResult } from '@/components/GuidedAssessment';
 import { GuidedAssessmentSummary } from '@/components/GuidedAssessmentSummary';
+import { PreAssessmentCheck } from '@/components/PreAssessmentCheck';
 
 // Lazy load heavy components
 const VideoRecorder = React.lazy(() => import('@/components/VideoRecorder').then(m => ({ default: m.VideoRecorder })));
@@ -21,7 +22,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'analyze' | 'results' | 'compare' | 'guided';
+type Stage = 'record' | 'analyze' | 'results' | 'compare' | 'precheck' | 'guided';
 
 interface MovementMetrics {
   amplitude: number;
@@ -58,7 +59,7 @@ export const HandAnalysisPage: React.FC = () => {
 
   const startGuided = useCallback(() => {
     setGuidedResults([]);
-    setStage('guided');
+    setStage('precheck');
   }, []);
 
   const exitGuided = useCallback(() => {
@@ -475,6 +476,32 @@ export const HandAnalysisPage: React.FC = () => {
                   </Button>
                 </div>
               )}
+            </motion.div>
+          )}
+
+          {/* Pre-Assessment Quality Check */}
+          {stage === 'precheck' && (
+            <motion.div
+              key="precheck"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Setup Check</h2>
+                  <p className="text-sm text-muted-foreground">Verify recording conditions before starting.</p>
+                </div>
+                <Button variant="ghost" onClick={exitGuided}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Exit
+                </Button>
+              </div>
+              <PreAssessmentCheck
+                onReady={() => setStage('guided')}
+                onCancel={exitGuided}
+              />
             </motion.div>
           )}
 
