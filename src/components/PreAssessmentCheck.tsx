@@ -3,9 +3,19 @@ import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-reac
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 
+export interface ManualCheckItem {
+  key: string;
+  label: string;
+  hint: string;
+}
+
 export interface PreAssessmentCheckProps {
   onReady: () => void;
   onCancel?: () => void;
+  title?: string;
+  subtitle?: string;
+  manualCheckItems?: ManualCheckItem[];
+  beginLabel?: string;
 }
 
 type CheckStatus = 'pending' | 'pass' | 'fail';
