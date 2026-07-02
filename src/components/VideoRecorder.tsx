@@ -147,6 +147,9 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
         playsInline
         muted
         className="w-full h-full object-cover"
+        // Mirror the live preview like a mirror. The underlying MediaStream is
+        // unchanged, so pose detection and measurements are unaffected.
+        style={{ transform: 'scaleX(-1)' }}
       />
 
       {/* Silhouette Guide Overlay */}

@@ -1,11 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Hand, Upload, RotateCcw, AlertTriangle, Loader2, GitCompare, Trash2, Plus } from 'lucide-react';
+import { Hand, Upload, RotateCcw, AlertTriangle, Loader2, GitCompare, Trash2, Plus, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { GuidedAssessment, type MovementResult } from '@/components/GuidedAssessment';
+import { GuidedAssessmentSummary } from '@/components/GuidedAssessmentSummary';
 
 // Lazy load heavy components
 const VideoRecorder = React.lazy(() => import('@/components/VideoRecorder').then(m => ({ default: m.VideoRecorder })));
+
 
 // Check WebGL
 function checkWebGL(): boolean {
@@ -18,7 +21,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'analyze' | 'results' | 'compare';
+type Stage = 'record' | 'analyze' | 'results' | 'compare' | 'guided';
 
 interface MovementMetrics {
   amplitude: number;
@@ -47,6 +50,22 @@ export const HandAnalysisPage: React.FC = () => {
   const [currentHand, setCurrentHand] = useState<'left' | 'right'>('right');
   const [sessions, setSessions] = useState<AnalysisSession[]>([]);
   const [compareSessions, setCompareSessions] = useState<[AnalysisSession | null, AnalysisSession | null]>([null, null]);
+  const [guidedResults, setGuidedResults] = useState<MovementResult[]>([]);
+
+  const handleGuidedComplete = useCallback((results: MovementResult[]) => {
+    setGuidedResults(results);
+  }, []);
+
+  const startGuided = useCallback(() => {
+    setGuidedResults([]);
+    setStage('guided');
+  }, []);
+
+  const exitGuided = useCallback(() => {
+    guidedResults.forEach(r => URL.revokeObjectURL(r.videoUrl));
+    setGuidedResults([]);
+    setStage('record');
+  }, [guidedResults]);
 
   const handleRecordingComplete = useCallback((blob: Blob, url: string) => {
     setVideoBlob(blob);
@@ -240,6 +259,23 @@ export const HandAnalysisPage: React.FC = () => {
                   </Button>
                 </div>
               </div>
+
+              {/* Guided Assessment launcher */}
+              <div className="glass-card p-4 flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <ListChecks className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">Guided Movement Assessment</p>
+                    <p className="text-xs text-muted-foreground">
+                      Step-by-step: instructions, 3s countdown, one movement at a time, then a summary.
+                    </p>
+                  </div>
+                </div>
+                <Button onClick={startGuided} size="sm">Start</Button>
+              </div>
+
 
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold mb-2">Capture {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} Hand Movement</h2>
@@ -438,6 +474,37 @@ export const HandAnalysisPage: React.FC = () => {
                     Compare Sessions ({sessions.length} available)
                   </Button>
                 </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* Guided Assessment Stage */}
+          {stage === 'guided' && (
+            <motion.div
+              key="guided"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Guided Assessment</h2>
+                  <p className="text-sm text-muted-foreground">Follow the on-screen instructions for each movement.</p>
+                </div>
+                <Button variant="ghost" onClick={exitGuided}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Exit
+                </Button>
+              </div>
+
+              <GuidedAssessment
+                onComplete={handleGuidedComplete}
+                onExit={exitGuided}
+              />
+
+              {guidedResults.length > 0 && (
+                <GuidedAssessmentSummary results={guidedResults} />
               )}
             </motion.div>
           )}
