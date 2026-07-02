@@ -33,7 +33,20 @@ interface AutoCheck {
  * appropriate distance, facing the correct direction). Only when every check
  * passes does the "Begin Assessment" button unlock.
  */
-export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady, onCancel }) => {
+const DEFAULT_MANUAL_ITEMS: ManualCheckItem[] = [
+  { key: 'fullBody', label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. If not, move farther back.' },
+  { key: 'distance', label: 'I am at an appropriate distance', hint: 'You should roughly fill the silhouette without being cut off.' },
+  { key: 'facing', label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
+];
+
+export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
+  onReady,
+  onCancel,
+  title = 'Pre-Assessment Quality Check',
+  subtitle = 'We need to verify your setup before the assessment begins. Adjust anything that fails.',
+  manualCheckItems = DEFAULT_MANUAL_ITEMS,
+  beginLabel = 'Begin Assessment',
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -47,11 +60,9 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady,
     stability: { key: 'stability', label: 'Camera is stable', status: 'pending', hint: 'Hold the device still…' },
   });
 
-  const [manualChecks, setManualChecks] = useState({
-    fullBody: false,
-    distance: false,
-    facing: false,
-  });
+  const [manualChecks, setManualChecks] = useState<Record<string, boolean>>(
+    () => Object.fromEntries(manualCheckItems.map(m => [m.key, false]))
+  );
 
   // Start camera
   useEffect(() => {
