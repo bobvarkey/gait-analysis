@@ -172,10 +172,47 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
                 <line x1="50" y1="28" x2="62" y2="40" stroke="hsl(174, 72%, 56%)" strokeWidth="0.3" />
               </>
             ) : (
-              // Hand guide
+              // Hand mode: dark mask with a highlighted center bounding box.
               <>
-                <rect x="35" y="20" width="30" height="60" rx="2" fill="none" stroke="hsl(174, 72%, 56%)" strokeWidth="0.3" strokeDasharray="2,2" />
-                <text x="50" y="50" textAnchor="middle" fill="hsl(174, 72%, 56%)" fontSize="4">
+                {/* Semi-transparent dark mask with a cut-out for the target box */}
+                <mask id="hand-target-mask">
+                  <rect width="100" height="100" fill="white" />
+                  <rect x="28" y="22" width="44" height="56" rx="3" fill="black" />
+                </mask>
+                <rect
+                  width="100"
+                  height="100"
+                  fill="hsl(215 28% 6% / 0.55)"
+                  mask="url(#hand-target-mask)"
+                  style={{ pointerEvents: 'none' }}
+                />
+                {/* Highlighted bounding box */}
+                <rect
+                  x="28" y="22" width="44" height="56" rx="3"
+                  fill="none"
+                  stroke="hsl(174, 72%, 56%)"
+                  strokeWidth="0.5"
+                />
+                {/* Corner accents */}
+                {[
+                  ['28','22','32','22','28','22','28','26'],
+                  ['72','22','68','22','72','22','72','26'],
+                  ['28','78','32','78','28','78','28','74'],
+                  ['72','78','68','78','72','78','72','74'],
+                ].map((c, i) => (
+                  <g key={i} stroke="hsl(174, 72%, 56%)" strokeWidth="1">
+                    <line x1={c[0]} y1={c[1]} x2={c[2]} y2={c[3]} />
+                    <line x1={c[4]} y1={c[5]} x2={c[6]} y2={c[7]} />
+                  </g>
+                ))}
+                <text
+                  x="50" y="16"
+                  textAnchor="middle"
+                  fill="hsl(174, 72%, 56%)"
+                  fontSize="3.2"
+                  fontWeight="600"
+                  style={{ letterSpacing: '0.15px' }}
+                >
                   Position hands here
                 </text>
               </>
@@ -183,6 +220,7 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
           </svg>
         </div>
       )}
+
 
       {/* Recording Timer */}
       <AnimatePresence>
