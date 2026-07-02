@@ -207,10 +207,8 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
   return (
     <div className="space-y-4">
       <div className="glass-card p-4">
-        <h3 className="font-semibold">Pre-Assessment Quality Check</h3>
-        <p className="text-sm text-muted-foreground">
-          We need to verify your setup before the assessment begins. Adjust anything that fails.
-        </p>
+        <h3 className="font-semibold">{title}</h3>
+        <p className="text-sm text-muted-foreground">{subtitle}</p>
       </div>
 
       <div className="video-container relative w-full aspect-video bg-muted rounded-lg overflow-hidden">
