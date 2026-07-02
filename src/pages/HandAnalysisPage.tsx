@@ -260,6 +260,23 @@ export const HandAnalysisPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Guided Assessment launcher */}
+              <div className="glass-card p-4 flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <ListChecks className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">Guided Movement Assessment</p>
+                    <p className="text-xs text-muted-foreground">
+                      Step-by-step: instructions, 3s countdown, one movement at a time, then a summary.
+                    </p>
+                  </div>
+                </div>
+                <Button onClick={startGuided} size="sm">Start</Button>
+              </div>
+
+
               <div className="text-center mb-8">
                 <h2 className="text-2xl font-bold mb-2">Capture {currentHand.charAt(0).toUpperCase() + currentHand.slice(1)} Hand Movement</h2>
                 <p className="text-muted-foreground">
