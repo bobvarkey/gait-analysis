@@ -1,8 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus } from 'lucide-react';
+import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { PreAssessmentCheck } from '@/components/PreAssessmentCheck';
+import { GuidedWalkAssessment } from '@/components/GuidedWalkAssessment';
 
 // Lazy load heavy components
 const VideoRecorder = React.lazy(() => import('@/components/VideoRecorder').then(m => ({ default: m.VideoRecorder })));
@@ -18,7 +20,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'analyze' | 'results' | 'compare';
+type Stage = 'record' | 'precheck' | 'guided' | 'analyze' | 'results' | 'compare';
 
 interface GaitMetrics {
   velocity: number;
@@ -189,6 +191,24 @@ export const GaitAnalysisPage: React.FC = () => {
                 </div>
               )}
 
+              {/* Guided Walking Assessment launcher */}
+              <div className="glass-card p-4 flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <ListChecks className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">Guided Walking Assessment</p>
+                    <p className="text-xs text-muted-foreground">
+                      Step-by-step: quality check, 3-second countdown, guided cues, automatic stop, then analysis.
+                    </p>
+                  </div>
+                </div>
+                <Button onClick={() => setStage('precheck')} size="sm">Start</Button>
+              </div>
+
+
+
               <div className="mb-2">
                 <h2 className="text-2xl font-bold mb-1">Capture Walking Video</h2>
                 <p className="text-sm text-muted-foreground">
@@ -243,6 +263,70 @@ export const GaitAnalysisPage: React.FC = () => {
                 </div>
               </div>
 
+            </motion.div>
+          )}
+
+          {/* Pre-Assessment Quality Check */}
+          {stage === 'precheck' && (
+            <motion.div
+              key="precheck"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Setup Check</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Verify recording conditions before the walking assessment begins.
+                  </p>
+                </div>
+                <Button variant="ghost" onClick={() => setStage('record')}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Exit
+                </Button>
+              </div>
+              <PreAssessmentCheck
+                title="Walking Assessment — Setup Check"
+                subtitle="We need to verify your setup before the walking assessment begins."
+                beginLabel="Continue"
+                manualCheckItems={[
+                  { key: 'fullBody', label: 'My full body is visible in the camera', hint: 'Head to feet should fit inside the outline.' },
+                  { key: 'space', label: 'I have enough clear space to walk safely', hint: 'At least 3–4 meters of unobstructed floor in front of the camera.' },
+                  { key: 'facing', label: 'I am positioned to walk toward the camera', hint: 'Start far from the camera and face it directly.' },
+                ]}
+                onReady={() => setStage('guided')}
+                onCancel={() => setStage('record')}
+              />
+            </motion.div>
+          )}
+
+          {/* Guided Walking Assessment */}
+          {stage === 'guided' && (
+            <motion.div
+              key="guided"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Guided Walking Assessment</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Follow the on-screen cues. Recording stops automatically.
+                  </p>
+                </div>
+                <Button variant="ghost" onClick={() => setStage('record')}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Exit
+                </Button>
+              </div>
+              <GuidedWalkAssessment
+                onComplete={handleRecordingComplete}
+                onCancel={() => setStage('record')}
+              />
             </motion.div>
           )}
 

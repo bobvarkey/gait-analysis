@@ -3,9 +3,19 @@ import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-reac
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 
+export interface ManualCheckItem {
+  key: string;
+  label: string;
+  hint: string;
+}
+
 export interface PreAssessmentCheckProps {
   onReady: () => void;
   onCancel?: () => void;
+  title?: string;
+  subtitle?: string;
+  manualCheckItems?: ManualCheckItem[];
+  beginLabel?: string;
 }
 
 type CheckStatus = 'pending' | 'pass' | 'fail';
@@ -23,7 +33,20 @@ interface AutoCheck {
  * appropriate distance, facing the correct direction). Only when every check
  * passes does the "Begin Assessment" button unlock.
  */
-export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady, onCancel }) => {
+const DEFAULT_MANUAL_ITEMS: ManualCheckItem[] = [
+  { key: 'fullBody', label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. If not, move farther back.' },
+  { key: 'distance', label: 'I am at an appropriate distance', hint: 'You should roughly fill the silhouette without being cut off.' },
+  { key: 'facing', label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
+];
+
+export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
+  onReady,
+  onCancel,
+  title = 'Pre-Assessment Quality Check',
+  subtitle = 'We need to verify your setup before the assessment begins. Adjust anything that fails.',
+  manualCheckItems = DEFAULT_MANUAL_ITEMS,
+  beginLabel = 'Begin Assessment',
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -37,11 +60,9 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady,
     stability: { key: 'stability', label: 'Camera is stable', status: 'pending', hint: 'Hold the device still…' },
   });
 
-  const [manualChecks, setManualChecks] = useState({
-    fullBody: false,
-    distance: false,
-    facing: false,
-  });
+  const [manualChecks, setManualChecks] = useState<Record<string, boolean>>(
+    () => Object.fromEntries(manualCheckItems.map(m => [m.key, false]))
+  );
 
   // Start camera
   useEffect(() => {
@@ -154,7 +175,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady,
   }, [ready]);
 
   const allAutoPass = autoChecks.lighting.status === 'pass' && autoChecks.stability.status === 'pass';
-  const allManualPass = manualChecks.fullBody && manualChecks.distance && manualChecks.facing;
+  const allManualPass = manualCheckItems.every(m => manualChecks[m.key]);
   const canBegin = allAutoPass && allManualPass;
 
   const handleBegin = useCallback(() => {
@@ -186,10 +207,8 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady,
   return (
     <div className="space-y-4">
       <div className="glass-card p-4">
-        <h3 className="font-semibold">Pre-Assessment Quality Check</h3>
-        <p className="text-sm text-muted-foreground">
-          We need to verify your setup before the assessment begins. Adjust anything that fails.
-        </p>
+        <h3 className="font-semibold">{title}</h3>
+        <p className="text-sm text-muted-foreground">{subtitle}</p>
       </div>
 
       <div className="video-container relative w-full aspect-video bg-muted rounded-lg overflow-hidden">
@@ -244,14 +263,10 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady,
       <div className="glass-card p-4 space-y-3">
         <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Confirm your setup</p>
 
-        {[
-          { key: 'fullBody' as const, label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. If not, move farther back.' },
-          { key: 'distance' as const, label: 'I am at an appropriate distance', hint: 'You should roughly fill the silhouette without being cut off.' },
-          { key: 'facing' as const, label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
-        ].map(item => (
+        {manualCheckItems.map(item => (
           <label key={item.key} className="flex items-start gap-3 cursor-pointer">
             <Checkbox
-              checked={manualChecks[item.key]}
+              checked={!!manualChecks[item.key]}
               onCheckedChange={(v) => setManualChecks(prev => ({ ...prev, [item.key]: v === true }))}
               className="mt-0.5"
             />
@@ -275,7 +290,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({ onReady,
       <div className="flex gap-3">
         <Button onClick={handleBegin} disabled={!canBegin} size="lg" className="flex-1">
           <Play className="h-5 w-5 mr-2" />
-          Begin Assessment
+          {beginLabel}
         </Button>
         {onCancel && (
           <Button onClick={onCancel} variant="ghost" size="lg">Cancel</Button>
