@@ -163,7 +163,7 @@ export const GaitAnalysisPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 max-w-4xl">
+      <main className="container mx-auto px-4 py-6 max-w-6xl">
         <AnimatePresence mode="wait">
           {/* Recording Stage */}
           {stage === 'record' && (
