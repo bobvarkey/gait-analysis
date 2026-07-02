@@ -21,7 +21,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'analyze' | 'results' | 'compare';
+type Stage = 'record' | 'analyze' | 'results' | 'compare' | 'guided';
 
 interface MovementMetrics {
   amplitude: number;
