@@ -1,8 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus } from 'lucide-react';
+import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus, ListChecks } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { PreAssessmentCheck } from '@/components/PreAssessmentCheck';
+import { GuidedWalkAssessment } from '@/components/GuidedWalkAssessment';
 
 // Lazy load heavy components
 const VideoRecorder = React.lazy(() => import('@/components/VideoRecorder').then(m => ({ default: m.VideoRecorder })));
@@ -18,7 +20,7 @@ function checkWebGL(): boolean {
   }
 }
 
-type Stage = 'record' | 'analyze' | 'results' | 'compare';
+type Stage = 'record' | 'precheck' | 'guided' | 'analyze' | 'results' | 'compare';
 
 interface GaitMetrics {
   velocity: number;
