@@ -156,7 +156,7 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
       {!isRecording && (
         <div className="silhouette-guide">
           <svg
-            className="absolute inset-0 w-full h-full opacity-30"
+            className={`absolute inset-0 w-full h-full ${mode === 'gait' ? 'opacity-30' : 'opacity-100'}`}
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
           >
