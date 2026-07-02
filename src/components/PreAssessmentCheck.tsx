@@ -263,14 +263,10 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
       <div className="glass-card p-4 space-y-3">
         <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Confirm your setup</p>
 
-        {[
-          { key: 'fullBody' as const, label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. If not, move farther back.' },
-          { key: 'distance' as const, label: 'I am at an appropriate distance', hint: 'You should roughly fill the silhouette without being cut off.' },
-          { key: 'facing' as const, label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
-        ].map(item => (
+        {manualCheckItems.map(item => (
           <label key={item.key} className="flex items-start gap-3 cursor-pointer">
             <Checkbox
-              checked={manualChecks[item.key]}
+              checked={!!manualChecks[item.key]}
               onCheckedChange={(v) => setManualChecks(prev => ({ ...prev, [item.key]: v === true }))}
               className="mt-0.5"
             />
