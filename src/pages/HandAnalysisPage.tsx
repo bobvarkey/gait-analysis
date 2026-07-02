@@ -478,6 +478,37 @@ export const HandAnalysisPage: React.FC = () => {
             </motion.div>
           )}
 
+          {/* Guided Assessment Stage */}
+          {stage === 'guided' && (
+            <motion.div
+              key="guided"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold">Guided Assessment</h2>
+                  <p className="text-sm text-muted-foreground">Follow the on-screen instructions for each movement.</p>
+                </div>
+                <Button variant="ghost" onClick={exitGuided}>
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                  Exit
+                </Button>
+              </div>
+
+              <GuidedAssessment
+                onComplete={handleGuidedComplete}
+                onExit={exitGuided}
+              />
+
+              {guidedResults.length > 0 && (
+                <GuidedAssessmentSummary results={guidedResults} />
+              )}
+            </motion.div>
+          )}
+
           {/* Compare Stage */}
           {stage === 'compare' && (
             <motion.div
