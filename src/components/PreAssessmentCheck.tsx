@@ -175,7 +175,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
   }, [ready]);
 
   const allAutoPass = autoChecks.lighting.status === 'pass' && autoChecks.stability.status === 'pass';
-  const allManualPass = manualChecks.fullBody && manualChecks.distance && manualChecks.facing;
+  const allManualPass = manualCheckItems.every(m => manualChecks[m.key]);
   const canBegin = allAutoPass && allManualPass;
 
   const handleBegin = useCallback(() => {
