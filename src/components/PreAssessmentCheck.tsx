@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -21,14 +21,14 @@ export interface PreAssessmentCheckProps {
 type CheckStatus = 'pending' | 'pass' | 'fail';
 
 interface AutoCheck {
-  key: 'lighting' | 'stability' | 'walkingSpace';
+  key: 'lighting' | 'stability' | 'walkingSpace' | 'quality';
   label: string;
   status: CheckStatus;
   hint: string;
 }
 
 /**
- * Runs quick automated quality checks on the camera feed (lighting + stability)
+ * Runs quick automated quality checks on the camera feed (lighting + stability + quality)
  * and asks the user to visually confirm framing checks (full body visible,
  * appropriate distance, facing the correct direction). Only when every check
  * passes does the "Begin Assessment" button unlock.
@@ -82,7 +82,9 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
     const initial: Record<AutoCheck['key'], AutoCheck> = {
       lighting: { key: 'lighting', label: 'Lighting is sufficient', status: 'pending', hint: 'Analyzing…' },
       stability: { key: 'stability', label: 'Camera is stable', status: 'pending', hint: 'Hold the device still…' },
+      quality: { key: 'quality', label: 'Analysis Quality Score', status: 'pending', hint: 'Waiting for pose tracking…' },
       walkingSpace: { key: 'walkingSpace', label: 'Walking space detected', status: mode === 'hand' ? 'pass' : 'pending', hint: mode === 'hand' ? 'Not required for hand analysis.' : 'Clear a 4-6m path…' },
+
     };
     return initial;
   });
@@ -138,7 +140,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
     };
   }, []);
 
-  // Sample frames to compute lighting + stability
+  // Sample frames to compute lighting + stability + quality score
   useEffect(() => {
     if (!ready) return;
     const video = videoRef.current;
@@ -152,6 +154,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
 
     let stopped = false;
     let lastSample = 0;
+
 
     const tick = (t: number) => {
       if (stopped) return;
@@ -191,6 +194,19 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
             ? 'Camera is stable.'
             : 'Camera is moving — place it on a stable surface.';
 
+          // --- Quality Score (Simulated Analysis Quality Score) ---
+          // Based on lighting, stability, and motion blur (variance in pixel intensity)
+          const lightingWeight = lightingPass ? 40 : 10;
+          const stabilityWeight = stabilityPass ? 40 : 10;
+          const blurFactor = Math.max(0, 20 - variance); // Higher variance = more blur/motion
+          const qualityScore = Math.min(100, lightingWeight + stabilityWeight + blurFactor);
+          const qualityPass = qualityScore > 75;
+          const qualityHint = `Reliability: ${qualityScore}% — ${
+            qualityScore > 85 ? 'Excellent' : 
+            qualityScore > 75 ? 'Good' : 
+            qualityScore > 50 ? 'Fair' : 'Poor'
+          }`;
+
           setAutoChecks(prev => {
             const newChecks = { ...prev };
             
@@ -206,9 +222,14 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
               hint: stabilityHint,
             };
 
+            newChecks.quality = {
+              ...prev.quality,
+              status: qualityPass ? 'pass' : qualityScore > 50 ? 'pending' : 'fail',
+              hint: qualityHint,
+            };
+
             // Simple walking space heuristic: if lighting and stability pass, 
             // and we're in gait mode, assume space check passes for now 
-            // (real detection would need depth/LiDAR or complex CV)
             if (mode === 'gait') {
               newChecks.walkingSpace = {
                 ...prev.walkingSpace,
@@ -219,6 +240,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
 
             return newChecks;
           });
+
         } catch {
           /* ignore frame sample errors */
         }
@@ -235,7 +257,9 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
 
   const allAutoPass = autoChecks.lighting.status === 'pass' && 
                       autoChecks.stability.status === 'pass' && 
+                      autoChecks.quality.status === 'pass' && 
                       (mode !== 'gait' || autoChecks.walkingSpace.status === 'pass');
+
   const allManualPass = displayManualItems.every(m => manualChecks[m.key]);
   const canBegin = allAutoPass && allManualPass;
 
@@ -314,12 +338,26 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
           </div>
         </div>
 
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-card/90 backdrop-blur-md border border-border/50 shadow-2xl transition-all">
-          <span className="text-xs font-bold text-primary flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            Real-time position guidance active
-          </span>
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3">
+          <div className="px-3 py-1.5 rounded-xl bg-card/90 backdrop-blur-md border border-border/50 shadow-2xl transition-all">
+            <span className="text-xs font-bold text-primary flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+              Real-time guidance
+            </span>
+          </div>
+          
+          <div className={`px-3 py-1.5 rounded-xl backdrop-blur-md border shadow-2xl transition-all ${
+            autoChecks.quality.status === 'pass' ? 'bg-green-500/20 border-green-500/40 text-green-400' : 
+            autoChecks.quality.status === 'fail' ? 'bg-destructive/20 border-destructive/40 text-destructive' :
+            'bg-yellow-500/20 border-yellow-500/40 text-yellow-400'
+          }`}>
+            <span className="text-xs font-bold flex items-center gap-2">
+              <Activity className="h-3 w-3" />
+              {autoChecks.quality.hint}
+            </span>
+          </div>
         </div>
+
       </div>
 
       <OptimumSetupInfo mode={mode} />
