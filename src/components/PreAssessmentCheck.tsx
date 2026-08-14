@@ -39,6 +39,28 @@ const DEFAULT_MANUAL_ITEMS: ManualCheckItem[] = [
   { key: 'facing', label: 'I am facing the correct direction', hint: 'Gait: oblique/lateral toward walkway. Hand: perpendicular to movement plane.' },
 ];
 
+const OptimumSetupInfo = ({ mode }: { mode?: 'gait' | 'hand' }) => (
+  <div className="glass-card p-4 space-y-2 border-primary/20 bg-primary/5">
+    <p className="text-sm font-semibold text-primary">Optimum Analysis Setup</p>
+    <div className="grid grid-cols-2 gap-4 text-xs">
+      <div>
+        <p className="text-muted-foreground font-medium mb-1">Distance</p>
+        <p className="font-bold">{mode === 'hand' ? '40-50 cm' : '3-5 meters'}</p>
+      </div>
+      <div>
+        <p className="text-muted-foreground font-medium mb-1">Angle</p>
+        <p className="font-bold">{mode === 'hand' ? 'Perpendicular' : '45° Diagonal / Lateral'}</p>
+      </div>
+    </div>
+    {mode === 'gait' && (
+      <div className="pt-2 border-t border-border/50">
+        <p className="text-muted-foreground text-[10px] uppercase tracking-wider font-bold">Protocol</p>
+        <p className="text-xs">4-6m straight walkway for maximum accuracy.</p>
+      </div>
+    )}
+  </div>
+);
+
 export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'gait' | 'hand' }> = ({
   onReady,
   onCancel,
@@ -259,6 +281,8 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
           <span className="text-xs font-medium">Align yourself with the outline</span>
         </div>
       </div>
+
+      <OptimumSetupInfo mode={mode} />
 
       {/* Automatic checks */}
       <div className="glass-card p-4 space-y-3">
