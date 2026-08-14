@@ -283,24 +283,42 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
         />
         <canvas ref={canvasRef} className="hidden" />
 
-        {/* Full-body silhouette guide */}
-        <svg
-          className="absolute inset-0 w-full h-full pointer-events-none opacity-60"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-        >
-          <ellipse cx="50" cy="14" rx="5" ry="6" fill="none" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="50" y1="20" x2="50" y2="50" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="50" y1="28" x2="36" y2="42" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="50" y1="28" x2="64" y2="42" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="50" y1="50" x2="42" y2="78" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="50" y1="50" x2="58" y2="78" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="42" y1="78" x2="42" y2="94" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-          <line x1="58" y1="78" x2="58" y2="94" stroke="hsl(174, 72%, 56%)" strokeWidth="0.4" strokeDasharray="2,1.5" />
-        </svg>
+        {/* Real-time framing overlay */}
+        <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
+          <div className="w-[80%] h-[85%] border-2 border-dashed border-primary/40 rounded-xl relative">
+            {/* Corner marks */}
+            <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-primary rounded-tl-lg" />
+            <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-primary rounded-tr-lg" />
+            <div className="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-primary rounded-bl-lg" />
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-primary rounded-br-lg" />
+            
+            {/* Target labels */}
+            <div className="absolute inset-0 flex flex-col items-center justify-between py-8">
+              <div className="bg-black/40 backdrop-blur-sm px-4 py-1.5 rounded-full border border-white/20">
+                <p className="text-[10px] text-white font-bold uppercase tracking-[0.2em]">Target Alignment Area</p>
+              </div>
+              
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex gap-4">
+                  <div className="bg-primary/20 backdrop-blur-md px-3 py-1 rounded-md border border-primary/40 text-center">
+                    <p className="text-[10px] text-primary-foreground/70 font-medium">DIST</p>
+                    <p className="text-sm font-bold text-white">{mode === 'hand' ? '40-50cm' : '3-5m'}</p>
+                  </div>
+                  <div className="bg-primary/20 backdrop-blur-md px-3 py-1 rounded-md border border-primary/40 text-center">
+                    <p className="text-[10px] text-primary-foreground/70 font-medium">ANGLE</p>
+                    <p className="text-sm font-bold text-white">{mode === 'hand' ? '90°' : '45°/Sag'}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
-        <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-card/80 backdrop-blur-sm border border-border/50">
-          <span className="text-xs font-medium">Align yourself with the outline</span>
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-card/90 backdrop-blur-md border border-border/50 shadow-2xl transition-all">
+          <span className="text-xs font-bold text-primary flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+            Real-time position guidance active
+          </span>
         </div>
       </div>
 
