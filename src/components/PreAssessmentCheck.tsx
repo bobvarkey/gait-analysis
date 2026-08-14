@@ -21,7 +21,7 @@ export interface PreAssessmentCheckProps {
 type CheckStatus = 'pending' | 'pass' | 'fail';
 
 interface AutoCheck {
-  key: 'lighting' | 'stability';
+  key: 'lighting' | 'stability' | 'walkingSpace';
   label: string;
   status: CheckStatus;
   hint: string;
