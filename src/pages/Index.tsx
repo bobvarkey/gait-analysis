@@ -62,18 +62,18 @@ const Index: React.FC = () => {
 
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 border border-primary/20 mb-6">
               <Activity className="h-4 w-4 text-primary" />
-              <span className="text-sm text-primary font-medium">Movement Analysis</span>
+              <span className="text-sm text-primary font-medium">On-Device Vision Analysis</span>
             </div>
             
             <h1 className="text-4xl md:text-5xl font-bold mb-6">
-              <span className="text-gradient">Gait & Hand Analysis</span>
+              <span className="text-gradient">Clinical Gait & Hand Analysis</span>
               <br />
-              <span className="text-foreground">Made Simple</span>
+              <span className="text-foreground">On-Device & LiDAR Powered</span>
             </h1>
             
             <p className="text-lg text-muted-foreground mb-8 max-w-2xl mx-auto">
-              Advanced movement analysis for clinical assessment. Capture video and get instant metrics 
-              for walking speed, balance, and movement quality.
+              Advanced movement analysis leveraging on-device Vision and LiDAR for true 3D tracking.
+              Clinical-grade metrics for walking speed, balance, and fine-motor tremor.
             </p>
           </motion.div>
 
@@ -171,13 +171,13 @@ const Index: React.FC = () => {
             transition={{ duration: 0.6, delay: 0.4 }}
             className="mt-16 text-center"
           >
-            <p className="text-sm text-muted-foreground mb-4">Powered by</p>
+            <p className="text-sm text-muted-foreground mb-4">Powered by Core On-Device Tech</p>
             <div className="flex items-center justify-center gap-8 text-muted-foreground">
-              <span className="font-mono text-sm">TensorFlow.js</span>
+              <span className="font-mono text-sm">Vision SDK</span>
               <span className="text-border">•</span>
-              <span className="font-mono text-sm">MoveNet</span>
+              <span className="font-mono text-sm">LiDAR Depth</span>
               <span className="text-border">•</span>
-              <span className="font-mono text-sm">Real-time Analysis</span>
+              <span className="font-mono text-sm">Real-time 60fps</span>
             </div>
           </motion.div>
         </div>

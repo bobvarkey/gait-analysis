@@ -240,23 +240,23 @@ export const GaitAnalysisPage: React.FC = () => {
                   </label>
 
                   <div className="glass-card p-4">
-                    <h3 className="font-medium mb-3 text-sm uppercase tracking-wide text-muted-foreground">Tips for best results</h3>
+                    <h3 className="font-medium mb-3 text-sm uppercase tracking-wide text-muted-foreground">Clinical Placement Guidelines</h3>
                     <ul className="space-y-2 text-sm">
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Use landscape orientation for full-body capture
+                        45° front-diagonal is best for hip/knee kinematics
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Ensure good lighting and an uncluttered background
+                        Pure lateral (sagittal) view for ankle/stride length
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Walk naturally at your normal pace
+                        Walkway length: 4–6m for optimal reliability
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Capture from a side view for best gait analysis
+                        Phone height: Hip level on a stable tripod
                       </li>
                     </ul>
                   </div>

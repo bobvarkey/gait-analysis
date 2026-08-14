@@ -106,6 +106,7 @@ export const VideoRecorder: React.FC<VideoRecorderProps> = ({
     chunksRef.current = [];
     const mediaRecorder = new MediaRecorder(stream, {
       mimeType: 'video/webm;codecs=vp9',
+      videoBitsPerSecond: 5000000, // High quality for analysis
     });
 
     mediaRecorder.ondataavailable = (event) => {
