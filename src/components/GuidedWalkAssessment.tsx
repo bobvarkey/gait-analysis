@@ -345,7 +345,8 @@ export const GuidedWalkAssessment: React.FC<GuidedWalkAssessmentProps> = ({
               <h3 className="text-lg font-semibold mb-1">Guided Walking Assessment</h3>
               <p className="text-sm text-muted-foreground">
                 When the countdown finishes, walk in a straight line toward the camera at
-                your normal walking speed until you are told to stop. Recording will end
+                your normal walking speed for 4–6 meters until you are told to stop. 
+                Keep the walkway short to minimize spatial drift. Recording will end
                 automatically once enough walking data has been collected.
               </p>
             </div>

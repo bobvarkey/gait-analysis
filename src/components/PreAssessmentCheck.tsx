@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -39,13 +39,14 @@ const DEFAULT_MANUAL_ITEMS: ManualCheckItem[] = [
   { key: 'facing', label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
 ];
 
-export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
+export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'gait' | 'hand' }> = ({
   onReady,
   onCancel,
   title = 'Pre-Assessment Quality Check',
   subtitle = 'We need to verify your setup before the assessment begins. Adjust anything that fails.',
   manualCheckItems = DEFAULT_MANUAL_ITEMS,
   beginLabel = 'Begin Assessment',
+  mode,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -61,8 +62,24 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
   });
 
   const [manualChecks, setManualChecks] = useState<Record<string, boolean>>(
-    () => Object.fromEntries(manualCheckItems.map(m => [m.key, false]))
+    () => {
+      const items = mode === 'hand' ? [
+        ...manualCheckItems,
+        { key: 'iris', label: 'Face is visible for iris-based scaling', hint: 'Iris diameter (11.7mm) is used as a built-in ruler for calibration.' }
+      ] : manualCheckItems;
+      return Object.fromEntries(items.map(m => [m.key, false]));
+    }
   );
+
+  const displayManualItems = useMemo(() => {
+    if (mode === 'hand') {
+      return [
+        ...manualCheckItems,
+        { key: 'iris', label: 'Face is visible for iris-based scaling', hint: 'Iris diameter (11.7mm) is used as a built-in ruler for calibration.' }
+      ];
+    }
+    return manualCheckItems;
+  }, [mode, manualCheckItems]);
 
   // Start camera
   useEffect(() => {
@@ -175,7 +192,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
   }, [ready]);
 
   const allAutoPass = autoChecks.lighting.status === 'pass' && autoChecks.stability.status === 'pass';
-  const allManualPass = manualCheckItems.every(m => manualChecks[m.key]);
+  const allManualPass = displayManualItems.every(m => manualChecks[m.key]);
   const canBegin = allAutoPass && allManualPass;
 
   const handleBegin = useCallback(() => {
@@ -263,7 +280,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps> = ({
       <div className="glass-card p-4 space-y-3">
         <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Confirm your setup</p>
 
-        {manualCheckItems.map(item => (
+        {displayManualItems.map(item => (
           <label key={item.key} className="flex items-start gap-3 cursor-pointer">
             <Checkbox
               checked={!!manualChecks[item.key]}

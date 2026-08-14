@@ -309,23 +309,23 @@ export const HandAnalysisPage: React.FC = () => {
                   </label>
 
                   <div className="glass-card p-4">
-                    <h3 className="font-medium mb-3 text-sm uppercase tracking-wide text-muted-foreground">Recording Guidelines</h3>
+                    <h3 className="font-medium mb-3 text-sm uppercase tracking-wide text-muted-foreground">Clinical Guidelines</h3>
                     <ul className="space-y-2 text-sm">
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Keep both hands clearly inside the highlighted box
+                        Camera perpendicular to movement plane
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Perform repetitive movements (finger tapping, pronation-supination)
+                        Fixed distance: 40-50cm from lens
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Ensure good, even lighting for accurate tracking
+                        Diffuse lighting, plain contrasting background
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-primary mt-0.5">•</span>
-                        Record for at least 10 seconds for frequency analysis
+                        Iris-based scaling used for amplitude calibration
                       </li>
                     </ul>
                   </div>
@@ -512,6 +512,7 @@ export const HandAnalysisPage: React.FC = () => {
                 </Button>
               </div>
               <PreAssessmentCheck
+                mode="hand"
                 onReady={() => setStage('guided')}
                 onCancel={exitGuided}
               />
