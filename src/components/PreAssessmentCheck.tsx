@@ -233,7 +233,9 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
     };
   }, [ready]);
 
-  const allAutoPass = autoChecks.lighting.status === 'pass' && autoChecks.stability.status === 'pass';
+  const allAutoPass = autoChecks.lighting.status === 'pass' && 
+                      autoChecks.stability.status === 'pass' && 
+                      (mode !== 'gait' || autoChecks.walkingSpace.status === 'pass');
   const allManualPass = displayManualItems.every(m => manualChecks[m.key]);
   const canBegin = allAutoPass && allManualPass;
 
