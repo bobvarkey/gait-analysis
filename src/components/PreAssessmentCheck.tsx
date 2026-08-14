@@ -34,9 +34,9 @@ interface AutoCheck {
  * passes does the "Begin Assessment" button unlock.
  */
 const DEFAULT_MANUAL_ITEMS: ManualCheckItem[] = [
-  { key: 'fullBody', label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. If not, move farther back.' },
-  { key: 'distance', label: 'I am at an appropriate distance', hint: 'You should roughly fill the silhouette without being cut off.' },
-  { key: 'facing', label: 'I am facing the camera', hint: 'Face and shoulders should be squared to the lens.' },
+  { key: 'fullBody', label: 'My full body is visible in the camera', hint: 'Head to feet should be inside the outline. Use a 4-6m walkway for gait.' },
+  { key: 'distance', label: 'Optimum distance and angle', hint: 'Gait: 3-5m back at 45° diagonal/sagittal. Hand: 40-50cm perpendicular.' },
+  { key: 'facing', label: 'I am facing the correct direction', hint: 'Gait: oblique/lateral toward walkway. Hand: perpendicular to movement plane.' },
 ];
 
 export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'gait' | 'hand' }> = ({
@@ -65,7 +65,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
     () => {
       const items = mode === 'hand' ? [
         ...manualCheckItems,
-        { key: 'iris', label: 'Face is visible for iris-based scaling', hint: 'Iris diameter (11.7mm) is used as a built-in ruler for calibration.' }
+        { key: 'iris', label: 'Face is visible for iris-based scaling', hint: 'Iris diameter (~11.7mm) is used as a ruler for metric amplitude calibration.' }
       ] : manualCheckItems;
       return Object.fromEntries(items.map(m => [m.key, false]));
     }
@@ -75,7 +75,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
     if (mode === 'hand') {
       return [
         ...manualCheckItems,
-        { key: 'iris', label: 'Face is visible for iris-based scaling', hint: 'Iris diameter (11.7mm) is used as a built-in ruler for calibration.' }
+        { key: 'iris', label: 'Face is visible for iris-based scaling', hint: 'Iris diameter (~11.7mm) is used as a ruler for metric amplitude calibration.' }
       ];
     }
     return manualCheckItems;
