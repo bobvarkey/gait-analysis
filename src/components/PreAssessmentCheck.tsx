@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, Loader2, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -46,6 +46,7 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
   subtitle = 'We need to verify your setup before the assessment begins. Adjust anything that fails.',
   manualCheckItems = DEFAULT_MANUAL_ITEMS,
   beginLabel = 'Begin Assessment',
+  mode,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
