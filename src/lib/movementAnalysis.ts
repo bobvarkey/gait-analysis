@@ -16,14 +16,18 @@ export interface MovementMetrics {
 }
 
 export const MOVEMENT_REFERENCE_RANGES = {
-  amplitude: { min: 50, max: 200, unit: 'px', label: 'Movement Amplitude' },
-  frequency: { min: 0.5, max: 3, unit: 'Hz', label: 'Movement Frequency' },
+  amplitude: { min: 5, max: 20, unit: 'cm', label: 'Movement Amplitude' },
+  frequency: { min: 0.5, max: 8, unit: 'Hz', label: 'Movement Frequency' },
   smoothness: { min: 70, max: 100, unit: '%', label: 'Smoothness Score' },
 };
 
+const IRIS_DIAMETER_MM = 11.7;
+const IRIS_DIAMETER_M = 0.0117;
+
 export function analyzeMovement(
   frames: HandFrame[],
-  videoDuration: number
+  videoDuration: number,
+  irisDiameterPx: number = 0 // If 0, amplitude remains in pixels
 ): MovementMetrics {
   if (frames.length < 10) {
     return getDefaultMovementMetrics();
@@ -38,8 +42,9 @@ export function analyzeMovement(
     .filter(f => f.rightWrist)
     .map(f => ({ ...f.rightWrist!, timestamp: f.timestamp }));
 
-  const leftAnalysis = analyzeHandMovement(leftWristPositions);
-  const rightAnalysis = analyzeHandMovement(rightWristPositions);
+  const pixelsPerMeter = irisDiameterPx > 0 ? irisDiameterPx / IRIS_DIAMETER_M : 1;
+  const leftAnalysis = analyzeHandMovement(leftWristPositions, pixelsPerMeter);
+  const rightAnalysis = analyzeHandMovement(rightWristPositions, pixelsPerMeter);
 
   // Combine velocities for overall analysis
   const allVelocities = [...leftAnalysis.velocities, ...rightAnalysis.velocities];
@@ -49,11 +54,11 @@ export function analyzeMovement(
   const cogwheelingResult = detectCogwheeling(allVelocities);
 
   return {
-    leftHandAmplitude: Math.round(leftAnalysis.amplitude),
-    rightHandAmplitude: Math.round(rightAnalysis.amplitude),
+    leftHandAmplitude: Math.round(leftAnalysis.amplitude * (irisDiameterPx > 0 ? 100 : 1)), // cm if scaled
+    rightHandAmplitude: Math.round(rightAnalysis.amplitude * (irisDiameterPx > 0 ? 100 : 1)),
     leftHandFrequency: Math.round(leftAnalysis.frequency * 100) / 100,
     rightHandFrequency: Math.round(rightAnalysis.frequency * 100) / 100,
-    overallAmplitude: Math.round((leftAnalysis.amplitude + rightAnalysis.amplitude) / 2),
+    overallAmplitude: Math.round(((leftAnalysis.amplitude + rightAnalysis.amplitude) / 2) * (irisDiameterPx > 0 ? 100 : 1)),
     overallFrequency: Math.round(((leftAnalysis.frequency + rightAnalysis.frequency) / 2) * 100) / 100,
     smoothnessScore: Math.round(smoothnessResult.score),
     cogwheelingDetected: cogwheelingResult.detected,
@@ -72,7 +77,8 @@ interface HandAnalysis {
 }
 
 function analyzeHandMovement(
-  positions: Array<{ x: number; y: number; timestamp: number }>
+  positions: Array<{ x: number; y: number; timestamp: number }>,
+  pixelsPerMeter: number = 1
 ): HandAnalysis {
   if (positions.length < 5) {
     return { amplitude: 0, frequency: 0, velocities: [], accelerations: [] };
@@ -81,7 +87,7 @@ function analyzeHandMovement(
   // Calculate velocities
   const velocities: number[] = [];
   for (let i = 1; i < positions.length; i++) {
-    const distance = calculateDistance(positions[i - 1], positions[i]);
+    const distance = calculateDistance(positions[i - 1], positions[i]) / pixelsPerMeter;
     const timeDelta = positions[i].timestamp - positions[i - 1].timestamp;
     if (timeDelta > 0) {
       velocities.push(distance / timeDelta);
@@ -101,7 +107,7 @@ function analyzeHandMovement(
   const avgX = positions.reduce((sum, p) => sum + p.x, 0) / positions.length;
   const avgY = positions.reduce((sum, p) => sum + p.y, 0) / positions.length;
   const displacements = positions.map(p => 
-    Math.sqrt(Math.pow(p.x - avgX, 2) + Math.pow(p.y - avgY, 2))
+    (Math.sqrt(Math.pow(p.x - avgX, 2) + Math.pow(p.y - avgY, 2))) / pixelsPerMeter
   );
   const amplitude = Math.max(...displacements);
 
@@ -267,9 +273,12 @@ export function getMovementInterpretation(metrics: MovementMetrics): {
     recommendations.push('Movement smoothness is below normal range');
   }
 
-  if (metrics.overallFrequency > 4) {
+  if (metrics.overallFrequency > 12) {
+    status = status === 'normal' ? 'concern' : status;
+    recommendations.push('High frequency tremor detected (12Hz+) - urgent neurological consultation recommended');
+  } else if (metrics.overallFrequency > 4) {
     status = status === 'normal' ? 'attention' : status;
-    recommendations.push('Elevated movement frequency detected - may indicate tremor');
+    recommendations.push('Elevated movement frequency detected - potential physiological or pathological tremor');
   }
 
   let summary = '';

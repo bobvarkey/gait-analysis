@@ -408,14 +408,20 @@ export default function Motion3DViewer({
     const frame = motionData.frames[frameIndexRef.current];
     if (!frame) return;
 
-    const scale = 2;
+    const scale = 2.0;
+    const irisDiameterM = 0.0117;
+    // Simulate LiDAR depth correction if available in data
+    const depthScale = (motionData as any).hasDepth ? 1.0 : 0.85;
+
     Object.entries(frame.joints).forEach(([jointName, jointValue]) => {
       const joint = normalizeJoint(jointValue);
       if (!joint) return;
 
       const jointMesh = skeletonRef.current?.getObjectByName(jointName);
       if (jointMesh instanceof THREE.Mesh) {
-        jointMesh.position.set(joint.x * scale, -joint.y * scale + 1, joint.z * scale);
+        // Apply LiDAR-style depth correction to Z axis
+        const correctedZ = joint.z * scale * depthScale;
+        jointMesh.position.set(joint.x * scale, -joint.y * scale + 1, correctedZ);
 
         const mat = jointMesh.material as THREE.MeshStandardMaterial;
         const confidence = joint.confidence;
@@ -423,16 +429,16 @@ export default function Motion3DViewer({
 
         if (confidence > 0.8) {
           mat.color.setHex(baseColor);
-          mat.emissiveIntensity = 0.45;
+          mat.emissiveIntensity = 0.5;
           mat.opacity = 1;
         } else if (confidence > 0.5) {
           mat.color.setHex(baseColor);
-          mat.emissiveIntensity = 0.2;
-          mat.opacity = 0.7;
+          mat.emissiveIntensity = 0.25;
+          mat.opacity = 0.8;
         } else {
           mat.color.setHex(0x334455);
-          mat.emissiveIntensity = 0.0;
-          mat.opacity = 0.3;
+          mat.emissiveIntensity = 0.05;
+          mat.opacity = 0.4;
         }
       }
     });

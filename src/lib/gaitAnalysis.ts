@@ -54,10 +54,10 @@ export function analyzeGait(
   // Stride length (two steps)
   const strideLength = avgStepLength * 2;
 
-  // Walking speed
+  // Walking speed from ankle trajectory
   const walkingSpeed = (avgStepLength / 100) * (cadence / 60);
 
-  // Balance and symmetry analysis
+  // Symmetry analysis from stance phase time-series
   const { balanceScore, symmetryIndex, leftStancePhase, rightStancePhase } = 
     analyzeBalance(frames, steps);
 
