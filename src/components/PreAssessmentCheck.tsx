@@ -282,6 +282,8 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
         </div>
       </div>
 
+      <OptimumSetupInfo mode={mode} />
+
       {/* Automatic checks */}
       <div className="glass-card p-4 space-y-3">
         <p className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Automatic checks</p>
