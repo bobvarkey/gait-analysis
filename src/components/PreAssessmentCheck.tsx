@@ -78,9 +78,13 @@ export const PreAssessmentCheck: React.FC<PreAssessmentCheckProps & { mode?: 'ga
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [autoChecks, setAutoChecks] = useState<Record<AutoCheck['key'], AutoCheck>>({
-    lighting: { key: 'lighting', label: 'Lighting is sufficient', status: 'pending', hint: 'Analyzing…' },
-    stability: { key: 'stability', label: 'Camera is stable', status: 'pending', hint: 'Hold the device still…' },
+  const [autoChecks, setAutoChecks] = useState<Record<AutoCheck['key'], AutoCheck>>(() => {
+    const initial: Record<AutoCheck['key'], AutoCheck> = {
+      lighting: { key: 'lighting', label: 'Lighting is sufficient', status: 'pending', hint: 'Analyzing…' },
+      stability: { key: 'stability', label: 'Camera is stable', status: 'pending', hint: 'Hold the device still…' },
+      walkingSpace: { key: 'walkingSpace', label: 'Walking space detected', status: mode === 'hand' ? 'pass' : 'pending', hint: mode === 'hand' ? 'Not required for hand analysis.' : 'Clear a 4-6m path…' },
+    };
+    return initial;
   });
 
   const [manualChecks, setManualChecks] = useState<Record<string, boolean>>(
