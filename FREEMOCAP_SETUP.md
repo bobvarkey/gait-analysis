@@ -1,245 +1,168 @@
 # FreeMoCap Integration Setup Guide
 
-This guide explains how to set up and use the FreeMoCap motion capture integration with the Gait Analysis Capture application.
+This guide explains how to run FreeMoCap as the markerless multi-webcam 3D tracking workflow in the Gait Analysis app.
 
-## Architecture Overview
+## Architecture
 
-The integration consists of two parts:
-
-1. **Python Backend** (`freemocap/` directory) - FastAPI server that runs FreeMoCap processing
-2. **React Frontend** - Components that communicate with the backend API
+1. **React frontend** — `/freemocap` capture page, multi-camera recorder, 3D viewer, and gait summaries
+2. **Python backend** (`freemocap/`) — FastAPI service that reconstructs 3D skeletons from webcam videos or imported outputs
+3. **Official FreeMoCap library** (optional) — used when installed and a calibration TOML is available
+4. **Built-in reconstruction** — MediaPipe 2D pose plus multi-view triangulation when the official library is not installed
 
 ```
-┌─────────────────┐      HTTP/REST      ┌─────────────────┐
-│   React Frontend│ ─────────────────▶ │  Python Backend │
-│  (Vite + TS)    │                     │  (FastAPI)      │
-└─────────────────┘                     └─────────────────┘
-                                               │
-                                               ▼
-                                        ┌─────────────────┐
-                                        │   FreeMoCap     │
-                                        │   (Python Lib)  │
-                                        └─────────────────┘
+┌──────────────────┐     HTTP/REST      ┌─────────────────────────┐
+│  React Frontend  │ ─────────────────▶ │  Python FreeMoCap API   │
+│  Vite, port 8080 │                    │  127.0.0.1:8765         │
+└──────────────────┘                    └────────────┬────────────┘
+                                                     │
+                          ┌──────────────────────────┼──────────────────────────┐
+                          ▼                          ▼                          ▼
+                 Official FreeMoCap         Multi-camera triangulation     Import CSV/NPY/JSON
+                 headless pipeline          (MediaPipe + DLT)              existing sessions
 ```
+
+The local backend folder is also named `freemocap/`. Start the API with `python freemocap/run_api.py` so it does not shadow an installed official `freemocap` package.
 
 ## Prerequisites
 
-- Python 3.10 or higher
-- Node.js 18+ (already required for the frontend)
-- pip package manager
+- Python 3.10, 3.11, or 3.12
+- Node.js 18+
+- One or more ordinary webcams, or previously recorded videos / FreeMoCap outputs
 
-## Setup Instructions
+## Setup
 
-### 1. Install Python Dependencies
+### 1. Install Python dependencies
 
-Create a virtual environment and install the required packages:
-
-```bash
-cd freemocap
-python -m venv venv
-
-# On Windows:
-venv\Scripts\activate
-
-# On macOS/Linux:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### 2. Install FreeMoCap
-
-FreeMoCap should be installed automatically with the requirements, but you can also install it separately:
+From the repository root:
 
 ```bash
-pip install freemocap
+python3 -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r freemocap/requirements.txt
 ```
 
-### 3. Configure Environment Variables
+### 2. Optional: install official FreeMoCap
 
-Create a `.env` file in the `freemocap/` directory:
+The app can reconstruct 3D skeletons without the official library. For the official calibrated multi-camera pipeline:
 
 ```bash
-cd freemocap
-cp .env.example .env  # If an example exists
+pip install 'freemocap==1.8.*'
 ```
 
-Or create it manually with these variables:
+Official multi-camera processing requires a Charuco calibration TOML from the same camera layout.
 
-```env
-# API Configuration
-FREEMOCAP_API_HOST=127.0.0.1
-FREEMOCAP_API_PORT=8765
-FREEMOCAP_API_PREFIX=/api/v1
-
-# CORS (update with your frontend URL)
-FREEMOCAP_CORS_ORIGINS=["http://localhost:5173"]
-
-# Output directory for processed data
-FREEMOCAP_OUTPUT_DIR=./freemocap_output
-
-# Enable debug mode (optional)
-FREEMOCAP_DEBUG=false
-```
-
-### 4. Start the Backend Server
+### 3. Start the backend
 
 ```bash
-# Make sure you're in the freemocap directory and virtual environment is active
-python -m freemocap.api
+source .venv/bin/activate
+python freemocap/run_api.py
 ```
 
-The server will start on `http://127.0.0.1:8765` by default.
+The server listens on `http://127.0.0.1:8765`.
 
-### 5. Update Frontend Configuration
+Health check:
 
-Create or update the `.env` file in the project root:
+```bash
+curl http://127.0.0.1:8765/health
+```
+
+### 4. Start the frontend
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:8080/freemocap`.
+
+Optional frontend `.env` (do not commit secrets):
 
 ```env
 VITE_FREEMOCAP_API_URL=http://127.0.0.1:8765
 ```
 
-### 6. Update Database Schema (Optional)
+The Vite dev server uses port **8080**. CORS on the Python API already allows `http://localhost:8080` and `http://127.0.0.1:8080`.
 
-If using Supabase, add the following table for motion capture analyses:
+## Using the workflow
 
-```sql
-CREATE TABLE motion_capture_analyses (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    patient_id UUID REFERENCES patients(id) ON DELETE CASCADE,
-    session_id TEXT NOT NULL,
-    recording_duration FLOAT,
-    frame_count INTEGER,
-    fps FLOAT,
-    joint_data JSONB,
-    gait_metrics JSONB,
-    raw_data JSONB,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-```
+1. Open **FreeMoCap 3D Tracking** from the home page or the gait capture screen.
+2. Choose one of:
+   - **Live webcams** — select two or more cameras and record a walking trial
+   - **Upload videos** — add one video per camera angle
+   - **Import outputs** — load an existing FreeMoCap `CSV`, `NPY`, or `JSON` session
+3. Wait for reconstruction. Progress states come from `/api/v1/status/{session_id}`.
+4. Review the 3D skeleton in the viewer and the research gait metrics.
 
-## Usage
+If the Python service is not running, the page shows one-click setup commands. JSON and CSV files can still be imported in the browser. NPY import requires the backend.
 
-### Starting the System
-
-1. **Start the FreeMoCap backend:**
-   ```bash
-   cd freemocap
-   source venv/bin/activate  # or venv\Scripts\activate on Windows
-   python -m freemocap.api
-   ```
-
-2. **Start the frontend (in a new terminal):**
-   ```bash
-   npm run dev
-   ```
-
-3. Open the browser to `http://localhost:5173`
-
-### Processing a Video
-
-1. Record a video using the camera component
-2. The FreeMoCap processor will automatically start
-3. Wait for processing to complete
-4. View results and download JSON data or save to patient record
-
-## API Endpoints
-
-The backend provides these REST endpoints:
+## API endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/` | GET | API information |
-| `/health` | GET | Health check |
-| `/api/v1/process` | POST | Upload and process video |
-| `/api/v1/results/{id}` | GET | Get processing results |
-| `/api/v1/download/{id}` | GET | Download results as JSON |
-| `/api/v1/sessions` | GET | List all sessions |
+| `/health` | GET | Health and backend capability check |
+| `/api/v1/process` | POST | Process a single video |
+| `/api/v1/process-multicam` | POST | Process one or more camera videos |
+| `/api/v1/import` | POST | Import FreeMoCap CSV / NPY / JSON outputs |
+| `/api/v1/status/{id}` | GET | Processing progress |
+| `/api/v1/results/{id}` | GET | 3D skeletal trajectories |
+| `/api/v1/download/{id}` | GET | Download JSON or glTF |
+| `/api/v1/sessions` | GET | List sessions |
 | `/api/v1/sessions/{id}` | DELETE | Delete a session |
+
+## FreeMoCap output files
+
+A processed official recording typically contains:
+
+```
+recording_folder/
+  synchronized_videos/camera_0.mp4
+  output_data/mediapipe_body_3d_xyz.npy
+  output_data/mediapipe_skeleton_3d.npy
+  output_data/*.csv
+```
+
+NPY arrays are shaped `(frames, markers, 3)`. Values larger than typical metre-scale coordinates are treated as millimetres and converted to metres.
 
 ## Troubleshooting
 
-### FreeMoCap Not Available
-
-If you see "FreeMoCap Not Available":
-
-1. Check that the Python backend is running:
-   ```bash
-   curl http://127.0.0.1:8765/health
-   ```
-
-2. Verify the API URL in your frontend `.env` file
-
-3. Check the backend logs for errors
-
-### Installation Issues
-
-If FreeMoCap fails to install:
-
-1. Ensure you have Python 3.10+:
-   ```bash
-   python --version
-   ```
-
-2. Update pip:
-   ```bash
-   pip install --upgrade pip
-   ```
-
-3. Install MediaPipe separately if needed:
-   ```bash
-   pip install mediapipe opencv-python
-   ```
-
-### Port Conflicts
-
-If port 8765 is already in use:
-
-1. Change the port in your `.env`:
-   ```env
-   FREEMOCAP_API_PORT=8766
-   ```
-
-2. Update the frontend `.env`:
-   ```env
-   VITE_FREEMOCAP_API_URL=http://127.0.0.1:8766
-   ```
-
-## Development
-
-### Adding New Features
-
-To extend the motion capture functionality:
-
-1. **Backend:** Edit files in `freemocap/`
-   - `processor.py` - Add processing logic
-   - `api.py` - Add new endpoints
-   - `config.py` - Add configuration options
-
-2. **Frontend:** Edit files in `src/`
-   - `services/freemocapApi.ts` - Add API methods
-   - `hooks/useFreeMoCap.ts` - Add hook functionality
-   - `components/FreeMoCapProcessor.tsx` - Update UI
-
-### Running Tests
+### Backend not available
 
 ```bash
-# Backend tests
-cd freemocap
-pytest
-
-# Frontend tests
-cd ..
-npm test
+curl http://127.0.0.1:8765/health
 ```
+
+If that fails, start `python freemocap/run_api.py` from the repository root with the virtualenv active.
+
+### Official FreeMoCap not detected
+
+The health payload includes `freemocap_library_available`. If it is false, the built-in multi-camera pipeline still runs. Install `freemocap==1.8.*` and restart the API to enable the official headless processor.
+
+### Port already in use
+
+```bash
+FREEMOCAP_API_PORT=8766 python freemocap/run_api.py
+```
+
+Then set `VITE_FREEMOCAP_API_URL=http://127.0.0.1:8766`.
+
+## Tests
+
+```bash
+# Python backend
+python -m pytest freemocap/tests
+
+# Frontend
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## Clinical note
+
+FreeMoCap 3D metrics on this page are research trajectory summaries. They do not change the app's existing clinical DGI scoring formulas or thresholds.
 
 ## Resources
 
-- [FreeMoCap Documentation](https://freemocap.github.io/documentation)
+- [FreeMoCap documentation](https://docs.freemocap.org/)
 - [FreeMoCap GitHub](https://github.com/freemocap/freemocap)
-- [MediaPipe Pose Documentation](https://developers.google.com/mediapipe/solutions/vision/pose_landmarker)
-
-## License
-
-This integration follows the same license as the main FreeMoCap project (AGPL-3.0).
