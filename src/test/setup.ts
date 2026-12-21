@@ -1,5 +1,6 @@
-import '@testing-library/jest-dom/vitest';
-import { vi } from 'vitest';
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
 
 class ResizeObserverMock {
   observe() {}
@@ -7,9 +8,9 @@ class ResizeObserverMock {
   disconnect() {}
 }
 
-vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+vi.stubGlobal("ResizeObserver", ResizeObserverMock);
 
-Object.defineProperty(window, 'matchMedia', {
+Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({
     matches: false,
@@ -21,4 +22,8 @@ Object.defineProperty(window, 'matchMedia', {
     removeEventListener: () => undefined,
     dispatchEvent: () => false,
   }),
+});
+
+afterEach(() => {
+  cleanup();
 });

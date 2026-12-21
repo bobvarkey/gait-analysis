@@ -430,7 +430,7 @@ export default function Motion3DViewer({
     const scale = 2.0;
     const irisDiameterM = 0.0117;
     // Simulate LiDAR depth correction if available in data
-    const depthScale = 'hasDepth' in motionData && Boolean((motionData as { hasDepth?: boolean }).hasDepth) ? 1.0 : 0.85;
+    const depthScale = "hasDepth" in motionData && Boolean(motionData.hasDepth) ? 1.0 : 0.85;
 
     Object.entries(frame.joints).forEach(([jointName, jointValue]) => {
       const joint = normalizeJoint(jointValue);

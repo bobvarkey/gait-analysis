@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Activity, Loader2 } from "lucide-react";
+import { AppLayout } from "@/components/AppLayout";
 
 // Lazy load pages to reduce initial bundle
 const Index = lazy(() => import("./pages/Index"));
@@ -79,16 +80,18 @@ function App() {
           <Sonner />
           <BrowserRouter>
             <Suspense fallback={<PageLoader />}>
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/index" element={<Navigate to="/" replace />} />
-                <Route path="/analysis" element={<GaitAnalysisPage />} />
-                <Route path="/dashboard" element={<Navigate to="/analysis" replace />} />
-                <Route path="/gait" element={<GaitAnalysisPage />} />
-                <Route path="/hand" element={<HandAnalysisPage />} />
-                <Route path="/freemocap" element={<FreeMoCapPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+              <AppLayout>
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/index" element={<Navigate to="/" replace />} />
+                  <Route path="/analysis" element={<GaitAnalysisPage />} />
+                  <Route path="/dashboard" element={<Navigate to="/analysis" replace />} />
+                  <Route path="/gait" element={<GaitAnalysisPage />} />
+                  <Route path="/hand" element={<HandAnalysisPage />} />
+                  <Route path="/freemocap" element={<FreeMoCapPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </AppLayout>
             </Suspense>
           </BrowserRouter>
         </TooltipProvider>
