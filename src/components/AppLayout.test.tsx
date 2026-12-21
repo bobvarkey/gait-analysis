@@ -14,6 +14,7 @@ function renderApp(initialPath: string) {
           <Route path="/gait" element={<h1>Gait & Balance Analysis</h1>} />
           <Route path="/hand" element={<h1>Hand Movement Analysis</h1>} />
           <Route path="/analysis" element={<h1>Gait & Balance Analysis</h1>} />
+          <Route path="/freemocap" element={<h1>FreeMoCap 3D Tracking</h1>} />
         </Routes>
       </AppLayout>
     </MemoryRouter>,
@@ -32,7 +33,7 @@ describe("AppLayout Back to Home", () => {
     expect(screen.queryByRole("link", { name: "Back to Home" })).not.toBeInTheDocument();
   });
 
-  it.each(["/gait", "/hand", "/analysis"])(
+  it.each(["/gait", "/hand", "/analysis", "/freemocap"])(
     "shows the Back to Home button on %s",
     (path) => {
       renderApp(path);

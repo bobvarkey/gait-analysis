@@ -11,6 +11,7 @@ import { AppLayout } from "@/components/AppLayout";
 const Index = lazy(() => import("./pages/Index"));
 const GaitAnalysisPage = lazy(() => import("./pages/GaitAnalysisPage").then(m => ({ default: m.GaitAnalysisPage })));
 const HandAnalysisPage = lazy(() => import("./pages/HandAnalysisPage").then(m => ({ default: m.HandAnalysisPage })));
+const FreeMoCapPage = lazy(() => import("./pages/FreeMoCapPage").then(m => ({ default: m.FreeMoCapPage })));
 
 const queryClient = new QueryClient();
 
@@ -87,6 +88,7 @@ function App() {
                   <Route path="/dashboard" element={<Navigate to="/analysis" replace />} />
                   <Route path="/gait" element={<GaitAnalysisPage />} />
                   <Route path="/hand" element={<HandAnalysisPage />} />
+                  <Route path="/freemocap" element={<FreeMoCapPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </AppLayout>

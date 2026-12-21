@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus, ListChecks } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Footprints, Upload, RotateCcw, BarChart3, History, ArrowLeft, AlertTriangle, Play, Loader2, GitCompare, Plus, ListChecks, Boxes } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { PreAssessmentCheck } from '@/components/PreAssessmentCheck';
@@ -190,6 +191,23 @@ export const GaitAnalysisPage: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              <div className="glass-card p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10 shrink-0">
+                    <Boxes className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-medium">FreeMoCap multi-camera 3D tracking</p>
+                    <p className="text-xs text-muted-foreground">
+                      Use two or more webcams, or import a FreeMoCap session, to reconstruct a 3D skeleton.
+                    </p>
+                  </div>
+                </div>
+                <Button asChild size="sm">
+                  <Link to="/freemocap">Open FreeMoCap</Link>
+                </Button>
+              </div>
 
               {/* Guided Walking Assessment launcher */}
               <div className="glass-card p-4 flex items-center justify-between gap-4">

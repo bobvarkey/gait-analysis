@@ -9,7 +9,7 @@ A React-based movement analysis application with FreeMoCap motion capture integr
 ## Features
 
 - **Video Recording**: Browser-based camera recording with positioning guides
-- **FreeMoCap Integration**: Python backend for advanced motion capture processing
+- **FreeMoCap Integration**: Markerless multi-webcam 3D tracking at `/freemocap`
 - **Patient Management**: Store and manage patient records with Supabase
 - **Gait Analysis**: Automated gait metrics extraction including:
   - Stride length
@@ -38,8 +38,8 @@ npm run dev
 cd freemocap
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-python -m freemocap.api
+pip install -r freemocap/requirements.txt
+python freemocap/run_api.py
 ```
 
 See [FREEMOCAP_SETUP.md](FREEMOCAP_SETUP.md) for detailed setup instructions.

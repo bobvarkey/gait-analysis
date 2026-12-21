@@ -1,59 +1,77 @@
 """
 FastAPI server for FreeMoCap 3D motion capture integration.
 
-Provides RESTful endpoints for processing videos and retrieving
-3D motion capture data for gait analysis.
+Provides REST endpoints for multi-camera processing, importing existing
+FreeMoCap outputs, and retrieving 3D skeletal trajectories.
 """
 
+from __future__ import annotations
+
 import logging
-import tempfile
 import shutil
+import threading
 import uuid
-from pathlib import Path
-from typing import Optional
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, BackgroundTasks, Query
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
 import uvicorn
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
-from .config import settings
-from .processor import FreeMoCapProcessor, MotionCaptureResult3D
+try:
+    from .config import settings
+    from .importer import SUPPORTED_IMPORT_EXTENSIONS
+    from .processor import FreeMoCapProcessor
+except ImportError:
+    from config import settings
+    from importer import SUPPORTED_IMPORT_EXTENSIONS
+    from processor import FreeMoCapProcessor
 
-# Configure logging
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
 
-# Global processor instance
 processor: Optional[FreeMoCapProcessor] = None
+jobs: Dict[str, Dict[str, Any]] = {}
+jobs_lock = threading.Lock()
+
+VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".webm", ".mkv"}
+
+
+def _set_job(session_id: str, **updates: Any) -> None:
+    with jobs_lock:
+        job = jobs.setdefault(session_id, {})
+        job.update(updates)
+
+
+def _get_job(session_id: str) -> Optional[Dict[str, Any]]:
+    with jobs_lock:
+        job = jobs.get(session_id)
+        return dict(job) if job else None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage application lifespan events."""
-    # Startup
     global processor
     logger.info("Starting FreeMoCap 3D API server...")
+    Path(settings.OUTPUT_DIR).mkdir(parents=True, exist_ok=True)
     processor = FreeMoCapProcessor(output_dir=settings.OUTPUT_DIR)
-    logger.info(f"FreeMoCap available: {processor.is_available()}")
+    logger.info("Processor health: %s", processor.health())
     yield
-    # Shutdown
     logger.info("Shutting down FreeMoCap API server...")
 
 
-# Create FastAPI application
 app = FastAPI(
     title="FreeMoCap 3D Gait Analysis API",
-    description="REST API for 3D motion capture processing using FreeMoCap",
-    version="0.2.0",
-    lifespan=lifespan
+    description="REST API for markerless multi-camera 3D motion capture",
+    version="0.3.0",
+    lifespan=lifespan,
 )
 
-# Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -63,131 +81,286 @@ app.add_middleware(
 )
 
 
+def _require_processor() -> FreeMoCapProcessor:
+    if not processor:
+        raise HTTPException(status_code=503, detail="Processor not initialized")
+    return processor
+
+
+def _save_upload(upload: UploadFile, destination: Path) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with destination.open("wb") as handle:
+        shutil.copyfileobj(upload.file, handle)
+    return destination
+
+
+def _session_dir(session_id: str) -> Path:
+    return Path(settings.OUTPUT_DIR) / session_id
+
+
+def _run_processing_job(
+    session_id: str,
+    video_paths: List[Path],
+    use_calibration: bool,
+    extract_gait_metrics: bool,
+    export_format: str,
+    calibration_path: Optional[Path],
+) -> None:
+    current = _require_processor()
+
+    def on_progress(progress: int, stage: str) -> None:
+        _set_job(session_id, status="processing", progress=progress, stage=stage)
+
+    try:
+        _set_job(session_id, status="processing", progress=5, stage="Starting reconstruction")
+        result = current.process_videos(
+            video_paths=video_paths,
+            session_id=session_id,
+            use_calibrated_cameras=use_calibration,
+            calibration_toml_path=calibration_path,
+            progress_callback=on_progress,
+        )
+        if extract_gait_metrics:
+            result.metadata["gait_metrics"] = current.calculate_gait_metrics_3d(result)
+
+        session_dir = _session_dir(session_id)
+        session_dir.mkdir(parents=True, exist_ok=True)
+        current.export_to_json(result, session_dir / "motion_capture.json")
+        if export_format == "gltf":
+            current.export_to_gltf(result, session_dir / "motion_capture.gltf")
+
+        _set_job(
+            session_id,
+            status="completed",
+            progress=100,
+            stage="Complete",
+            duration_seconds=result.duration_seconds,
+            frame_count=result.frame_count,
+            fps=result.fps,
+            joint_count=len(result.joint_names),
+            camera_parameters=result.camera_parameters,
+            pipeline=result.metadata.get("processing_pipeline"),
+        )
+    except Exception as exc:
+        logger.exception("Processing failed for session %s", session_id)
+        _set_job(session_id, status="failed", progress=100, stage="Failed", error=str(exc))
+
+
+def _run_import_job(
+    session_id: str,
+    file_paths: List[Path],
+    extract_gait_metrics: bool,
+    fps: float,
+) -> None:
+    current = _require_processor()
+
+    def on_progress(progress: int, stage: str) -> None:
+        _set_job(session_id, status="processing", progress=progress, stage=stage)
+
+    try:
+        result = current.import_outputs(
+            file_paths, session_id=session_id, fps=fps, progress_callback=on_progress
+        )
+        if extract_gait_metrics:
+            result.metadata["gait_metrics"] = current.calculate_gait_metrics_3d(result)
+        session_dir = _session_dir(session_id)
+        session_dir.mkdir(parents=True, exist_ok=True)
+        current.export_to_json(result, session_dir / "motion_capture.json")
+        _set_job(
+            session_id,
+            status="completed",
+            progress=100,
+            stage="Import complete",
+            duration_seconds=result.duration_seconds,
+            frame_count=result.frame_count,
+            fps=result.fps,
+            joint_count=len(result.joint_names),
+            camera_parameters=result.camera_parameters,
+            pipeline="imported_output",
+        )
+    except Exception as exc:
+        logger.exception("Import failed for session %s", session_id)
+        _set_job(session_id, status="failed", progress=100, stage="Failed", error=str(exc))
+
+
 @app.get("/")
 async def root():
-    """Root endpoint with API information."""
+    current = processor
+    health = current.health() if current else {}
     return {
         "service": "FreeMoCap 3D Gait Analysis API",
-        "version": "0.2.0",
-        "freemocap_available": processor.is_available() if processor else False,
+        "version": "0.3.0",
+        "freemocap_available": bool(health.get("processor_ready")),
+        "health": health,
         "features": [
-            "3D motion capture from video",
-            "Skeletal tracking with depth (Z-coordinate)",
-            "Gait analysis metrics",
-            "GLTF export for 3D visualization"
+            "Multi-webcam 3D reconstruction",
+            "Official FreeMoCap headless processing when installed",
+            "Import of FreeMoCap CSV / NPY / JSON outputs",
+            "3D skeletal trajectories for gait analysis",
         ],
-        "docs": "/docs"
+        "docs": "/docs",
     }
 
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint."""
+    current = processor
+    health = current.health() if current else {"processor_ready": False}
     return {
-        "status": "healthy",
-        "freemocap_available": processor.is_available() if processor else False,
-        "version": "0.2.0"
+        "status": "healthy" if current else "starting",
+        "freemocap_available": bool(health.get("processor_ready")),
+        "version": "0.3.0",
+        **health,
     }
 
 
 @app.post("/api/v1/process")
 async def process_video(
-    background_tasks: BackgroundTasks,
     file: UploadFile = File(..., description="Video file to process"),
-    use_calibration: bool = Query(False, description="Use camera calibration if available"),
-    extract_gait_metrics: bool = Query(True, description="Calculate gait analysis metrics"),
-    export_format: str = Query("json", description="Export format: json, gltf")
+    use_calibration: bool = Query(False),
+    extract_gait_metrics: bool = Query(True),
+    export_format: str = Query("json"),
 ):
-    """
-    Upload and process a video file for 3D motion capture.
+    return await process_multicam(
+        files=[file],
+        use_calibration=use_calibration,
+        extract_gait_metrics=extract_gait_metrics,
+        export_format=export_format,
+        calibration=None,
+    )
 
-    - **file**: Video file (MP4, AVI, MOV)
-    - **use_calibration**: Enable if camera calibration data is available
-    - **extract_gait_metrics**: Calculate gait-specific metrics
-    - **export_format**: Output format (json, gltf)
 
-    Returns a session ID for retrieving 3D results.
-    """
-    if not processor:
-        raise HTTPException(status_code=503, detail="Processor not initialized")
+@app.post("/api/v1/process-multicam")
+async def process_multicam(
+    files: List[UploadFile] = File(..., description="One video per camera"),
+    use_calibration: bool = Query(False),
+    extract_gait_metrics: bool = Query(True),
+    export_format: str = Query("json"),
+    calibration: Optional[UploadFile] = File(None),
+):
+    _require_processor()
+    if not files:
+        raise HTTPException(status_code=400, detail="Upload at least one camera video")
 
-    # Validate file type
-    allowed_extensions = {'.mp4', '.avi', '.mov', '.webm', '.mkv'}
-    file_ext = Path(file.filename).suffix.lower()
-    if file_ext not in allowed_extensions:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid file type. Allowed: {', '.join(allowed_extensions)}"
-        )
-
-    # Generate session ID
     session_id = str(uuid.uuid4())
+    session_dir = _session_dir(session_id)
+    videos_dir = session_dir / "synchronized_videos"
+    videos_dir.mkdir(parents=True, exist_ok=True)
 
-    # Create temporary file
-    try:
-        with tempfile.NamedTemporaryFile(
-            suffix=file_ext,
-            delete=False,
-            dir=settings.OUTPUT_DIR
-        ) as tmp_file:
-            shutil.copyfileobj(file.file, tmp_file)
-            temp_path = Path(tmp_file.name)
+    video_paths: List[Path] = []
+    for index, upload in enumerate(files):
+        suffix = Path(upload.filename or f"camera_{index}.mp4").suffix.lower() or ".mp4"
+        if suffix not in VIDEO_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid file type {suffix}. Allowed: {', '.join(sorted(VIDEO_EXTENSIONS))}",
+            )
+        video_paths.append(_save_upload(upload, videos_dir / f"camera_{index}{suffix}"))
 
-        logger.info(f"Received video: {file.filename}, saved to {temp_path}")
+    calibration_path = None
+    if calibration and calibration.filename:
+        calibration_path = _save_upload(calibration, session_dir / "camera_calibration.toml")
 
-        # Process video with 3D reconstruction
-        result = await processor.process_video(
-            video_path=temp_path,
-            session_id=session_id,
-            use_calibrated_cameras=use_calibration
-        )
+    _set_job(
+        session_id,
+        status="queued",
+        progress=1,
+        stage="Queued",
+        camera_count=len(video_paths),
+    )
 
-        # Calculate gait metrics if requested
-        if extract_gait_metrics:
-            result.metadata["gait_metrics"] = processor.calculate_gait_metrics_3d(result)
+    thread = threading.Thread(
+        target=_run_processing_job,
+        args=(
+            session_id,
+            video_paths,
+            use_calibration,
+            extract_gait_metrics,
+            export_format,
+            calibration_path,
+        ),
+        daemon=True,
+    )
+    thread.start()
 
-        # Export results based on format
-        session_dir = Path(settings.OUTPUT_DIR) / session_id
-        session_dir.mkdir(parents=True, exist_ok=True)
+    return {
+        "session_id": session_id,
+        "status": "processing",
+        "camera_count": len(video_paths),
+        "is_3d": True,
+        "status_url": f"/api/v1/status/{session_id}",
+        "results_url": f"/api/v1/results/{session_id}",
+        "download_url": f"/api/v1/download/{session_id}",
+    }
 
-        if export_format == "gltf":
-            output_path = session_dir / "motion_capture.gltf"
-            processor.export_to_gltf(result, output_path)
-        else:
-            output_path = session_dir / "motion_capture.json"
-            processor.export_to_json(result, output_path)
 
-        # Cleanup temp file
-        temp_path.unlink(missing_ok=True)
+@app.post("/api/v1/import")
+async def import_outputs(
+    files: List[UploadFile] = File(..., description="FreeMoCap CSV, NPY, or JSON outputs"),
+    extract_gait_metrics: bool = Query(True),
+    fps: float = Query(30.0),
+):
+    _require_processor()
+    if not files:
+        raise HTTPException(status_code=400, detail="Upload at least one output file")
 
+    session_id = str(uuid.uuid4())
+    import_dir = _session_dir(session_id) / "imported"
+    import_dir.mkdir(parents=True, exist_ok=True)
+
+    saved: List[Path] = []
+    for upload in files:
+        suffix = Path(upload.filename or "output.json").suffix.lower()
+        if suffix not in SUPPORTED_IMPORT_EXTENSIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unsupported import type {suffix}. Use CSV, NPY, or JSON.",
+            )
+        saved.append(_save_upload(upload, import_dir / (upload.filename or f"output{suffix}")))
+
+    _set_job(session_id, status="queued", progress=1, stage="Queued import")
+    thread = threading.Thread(
+        target=_run_import_job,
+        args=(session_id, saved, extract_gait_metrics, fps),
+        daemon=True,
+    )
+    thread.start()
+    return {
+        "session_id": session_id,
+        "status": "processing",
+        "status_url": f"/api/v1/status/{session_id}",
+        "results_url": f"/api/v1/results/{session_id}",
+    }
+
+
+@app.get("/api/v1/status/{session_id}")
+async def get_status(session_id: str):
+    job = _get_job(session_id)
+    result_path = _session_dir(session_id) / "motion_capture.json"
+    if job:
+        payload = {"session_id": session_id, **job}
+        if job.get("status") == "completed":
+            payload["results_url"] = f"/api/v1/results/{session_id}"
+        return payload
+    if result_path.exists():
         return {
             "session_id": session_id,
             "status": "completed",
-            "duration_seconds": result.duration_seconds,
-            "frame_count": result.frame_count,
-            "fps": result.fps,
-            "joint_count": len(result.joint_names),
-            "is_3d": True,
-            "camera_parameters": result.camera_parameters,
+            "progress": 100,
+            "stage": "Complete",
             "results_url": f"/api/v1/results/{session_id}",
-            "download_url": f"/api/v1/download/{session_id}",
-            "gltf_url": f"/api/v1/download/{session_id}?format=gltf" if export_format == "gltf" else None
         }
-
-    except Exception as e:
-        logger.error(f"Processing failed: {e}")
-        raise HTTPException(status_code=500, detail=f"Processing failed: {str(e)}")
+    raise HTTPException(status_code=404, detail="Session not found")
 
 
 @app.get("/api/v1/results/{session_id}")
 async def get_results(session_id: str, format: str = "json"):
-    """
-    Get 3D motion capture results for a session.
-
-    - **session_id**: The session ID returned from process endpoint
-    - **format**: Response format (json, gltf)
-    """
-    session_dir = Path(settings.OUTPUT_DIR) / session_id
+    session_dir = _session_dir(session_id)
+    job = _get_job(session_id)
+    if job and job.get("status") == "processing":
+        raise HTTPException(status_code=409, detail="Session is still processing")
+    if job and job.get("status") == "failed":
+        raise HTTPException(status_code=500, detail=job.get("error") or "Processing failed")
 
     if format == "gltf":
         result_path = session_dir / "motion_capture.gltf"
@@ -196,32 +369,21 @@ async def get_results(session_id: str, format: str = "json"):
         return FileResponse(
             path=result_path,
             filename=f"motion_capture_{session_id}.gltf",
-            media_type="model/gltf+json"
+            media_type="model/gltf+json",
         )
-    else:
-        result_path = session_dir / "motion_capture.json"
-        if not result_path.exists():
-            raise HTTPException(status_code=404, detail="Session not found")
 
-        try:
-            import json
-            with open(result_path, 'r') as f:
-                data = json.load(f)
-            return data
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to load results: {str(e)}")
+    result_path = session_dir / "motion_capture.json"
+    if not result_path.exists():
+        raise HTTPException(status_code=404, detail="Session not found")
+    import json
+
+    with result_path.open("r") as handle:
+        return json.load(handle)
 
 
 @app.get("/api/v1/download/{session_id}")
 async def download_results(session_id: str, format: str = "json"):
-    """
-    Download 3D motion capture results.
-
-    - **session_id**: The session ID returned from process endpoint
-    - **format**: Download format (json, gltf)
-    """
-    session_dir = Path(settings.OUTPUT_DIR) / session_id
-
+    session_dir = _session_dir(session_id)
     if format == "gltf":
         result_path = session_dir / "motion_capture.gltf"
         media_type = "model/gltf+json"
@@ -230,109 +392,78 @@ async def download_results(session_id: str, format: str = "json"):
         result_path = session_dir / "motion_capture.json"
         media_type = "application/json"
         filename = f"motion_capture_{session_id}.json"
-
     if not result_path.exists():
         raise HTTPException(status_code=404, detail="Session not found")
-
-    return FileResponse(
-        path=result_path,
-        filename=filename,
-        media_type=media_type
-    )
+    return FileResponse(path=result_path, filename=filename, media_type=media_type)
 
 
 @app.get("/api/v1/visualization/{session_id}")
 async def get_visualization_data(session_id: str):
-    """
-    Get optimized data for real-time 3D visualization.
-
-    Returns skeleton data formatted for Three.js/WebGL rendering.
-    """
-    session_dir = Path(settings.OUTPUT_DIR) / session_id
-    result_path = session_dir / "motion_capture.json"
-
+    result_path = _session_dir(session_id) / "motion_capture.json"
     if not result_path.exists():
         raise HTTPException(status_code=404, detail="Session not found")
+    import json
 
-    try:
-        import json
-        with open(result_path, 'r') as f:
-            data = json.load(f)
-
-        # Optimize for visualization - reduce data size
-        visualization_data = {
-            "session_id": data["session_id"],
-            "frame_count": data["frame_count"],
-            "fps": data["fps"],
-            "joint_names": data["joint_names"],
-            "skeleton_connections": data.get("skeleton_connections", []),
-            "camera_parameters": data.get("camera_parameters", {}),
-            # Sample every N frames for preview
-            "frames": [
-                {
-                    "frame_number": f["frame_number"],
-                    "timestamp": f["timestamp"],
-                    "joints": f["joints"]
-                }
-                for i, f in enumerate(data["frames"])
-                if i % max(1, len(data["frames"]) // 100) == 0  # Sample to ~100 frames
-            ]
-        }
-
-        return visualization_data
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to load visualization data: {str(e)}")
+    with result_path.open("r") as handle:
+        data = json.load(handle)
+    step = max(1, len(data["frames"]) // 100)
+    return {
+        "session_id": data["session_id"],
+        "frame_count": data["frame_count"],
+        "fps": data["fps"],
+        "joint_names": data["joint_names"],
+        "skeleton_connections": data.get("skeleton_connections", []),
+        "camera_parameters": data.get("camera_parameters", {}),
+        "frames": [
+            {
+                "frame_number": frame["frame_number"],
+                "timestamp": frame["timestamp"],
+                "joints": frame["joints"],
+            }
+            for index, frame in enumerate(data["frames"])
+            if index % step == 0
+        ],
+    }
 
 
 @app.get("/api/v1/sessions")
 async def list_sessions():
-    """List all processed sessions."""
     sessions = []
     output_path = Path(settings.OUTPUT_DIR)
-
     if output_path.exists():
         for session_dir in output_path.iterdir():
             if session_dir.is_dir():
                 result_file = session_dir / "motion_capture.json"
                 if result_file.exists():
-                    sessions.append({
-                        "session_id": session_dir.name,
-                        "created": result_file.stat().st_ctime,
-                        "results_url": f"/api/v1/results/{session_dir.name}",
-                        "visualization_url": f"/api/v1/visualization/{session_dir.name}"
-                    })
-
+                    sessions.append(
+                        {
+                            "session_id": session_dir.name,
+                            "created": result_file.stat().st_ctime,
+                            "results_url": f"/api/v1/results/{session_dir.name}",
+                            "visualization_url": f"/api/v1/visualization/{session_dir.name}",
+                        }
+                    )
     return {"sessions": sessions}
 
 
 @app.delete("/api/v1/sessions/{session_id}")
 async def delete_session(session_id: str):
-    """
-    Delete a session and its results.
-
-    - **session_id**: The session ID to delete
-    """
-    session_path = Path(settings.OUTPUT_DIR) / session_id
-
+    session_path = _session_dir(session_id)
     if not session_path.exists():
         raise HTTPException(status_code=404, detail="Session not found")
-
-    try:
-        shutil.rmtree(session_path)
-        return {"message": f"Session {session_id} deleted"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete session: {str(e)}")
+    shutil.rmtree(session_path)
+    with jobs_lock:
+        jobs.pop(session_id, None)
+    return {"message": f"Session {session_id} deleted"}
 
 
 def main():
-    """Run the API server."""
     uvicorn.run(
-        "freemocap.api:app",
+        app,
         host=settings.API_HOST,
         port=settings.API_PORT,
-        reload=settings.DEBUG,
-        log_level="debug" if settings.DEBUG else "info"
+        reload=False,
+        log_level="debug" if settings.DEBUG else "info",
     )
 
 

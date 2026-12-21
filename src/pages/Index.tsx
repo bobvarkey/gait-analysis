@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Footprints, Hand, ArrowRight, Activity, CheckCircle, AlertTriangle } from 'lucide-react';
+import { Footprints, Hand, ArrowRight, Activity, CheckCircle, AlertTriangle, Boxes } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 // Simple function to check WebGL availability
@@ -82,7 +82,7 @@ const Index: React.FC = () => {
             initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto mt-8"
+            className="grid md:grid-cols-2 xl:grid-cols-3 gap-6 max-w-6xl mx-auto mt-8"
           >
             {/* Gait Analysis Card */}
             <Link to="/gait" className="group">
@@ -156,6 +156,45 @@ const Index: React.FC = () => {
 
                     <button className="flex items-center gap-2 text-primary font-medium hover:text-primary/80 transition-colors">
                       Start Analysis
+                      <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </Link>
+
+            {/* FreeMoCap Card */}
+            <Link to="/freemocap" className="group md:col-span-2 xl:col-span-1">
+              <div className="glass-card p-6 h-full transition-all duration-300 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/20 hover:-translate-y-1">
+                <div className="flex items-start gap-4">
+                  <div className="p-3 rounded-xl bg-primary/10 group-hover:bg-primary/20 transition-colors">
+                    <Boxes className="h-8 w-8 text-primary" />
+                  </div>
+                  <div className="flex-1">
+                    <h2 className="text-xl font-semibold mb-2 group-hover:text-primary transition-colors">
+                      FreeMoCap 3D Tracking
+                    </h2>
+                    <p className="text-muted-foreground text-sm mb-4">
+                      Markerless multi-webcam capture that reconstructs research-grade 3D skeletons
+                    </p>
+
+                    <ul className="space-y-2 text-sm text-muted-foreground mb-4">
+                      <li className="flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-primary" />
+                        Live multi-camera recording
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-primary" />
+                        Multi-angle video upload
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-primary" />
+                        Import CSV, NPY, or JSON sessions
+                      </li>
+                    </ul>
+
+                    <button className="flex items-center gap-2 text-primary font-medium hover:text-primary/80 transition-colors">
+                      Start 3D Tracking
                       <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
                     </button>
                   </div>

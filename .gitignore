@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 .env
 .gstack/
+.venv/
+freemocap_output/
+__pycache__/
+.pytest_cache/
+*.pyc

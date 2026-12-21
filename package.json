@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest run",
+    "test:python": "python -m pytest freemocap/tests",
     "size-check": "node scripts/check-bundle-size.js"
   },
   "dependencies": {

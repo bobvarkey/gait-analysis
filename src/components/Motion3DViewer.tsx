@@ -133,6 +133,8 @@ export default function Motion3DViewer({
   isLoading = false,
 }: Motion3DViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState({ width, height });
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -150,6 +152,23 @@ export default function Motion3DViewer({
   const [totalFrames, setTotalFrames] = useState(0);
   const [isViewerLoading, setIsViewerLoading] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) {
+      setViewport({ width, height });
+      return;
+    }
+    const updateSize = () => {
+      const nextWidth = Math.max(280, Math.floor(wrapper.clientWidth || width));
+      const nextHeight = Math.max(280, Math.min(height, Math.round(nextWidth * 0.66)));
+      setViewport({ width: nextWidth, height: nextHeight });
+    };
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [width, height]);
 
   const isMediaPipeFormat = (data: unknown): boolean =>
     Boolean(data && typeof data === 'object' && 'jointNames' in data && Array.isArray((data as Record<string, unknown>).jointNames));
@@ -237,14 +256,14 @@ export default function Motion3DViewer({
     scene.add(plane);
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(60, viewport.width / viewport.height, 0.1, 1000);
     camera.position.set(0, 1.5, 3.5);
     camera.lookAt(0, 0.8, 0);
     cameraRef.current = camera;
 
     // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setSize(width, height);
+    renderer.setSize(viewport.width, viewport.height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -345,7 +364,7 @@ export default function Motion3DViewer({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [width, height, motionData, isPlaying, playbackSpeed]);
+  }, [viewport.width, viewport.height, motionData, isPlaying, playbackSpeed]);
 
   useEffect(() => {
     if (motionData) {
@@ -496,91 +515,57 @@ export default function Motion3DViewer({
     targetFrameTimeRef.current = 1000 / (30 * speed);
   };
 
-  // Loading state (from props)
-  if (isLoading) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
-        style={{ width, height }}
-      >
-        <div className="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-4" />
-        <p className="text-slate-400 text-sm">Loading motion data...</p>
-      </div>
-    );
-  }
-
-  // Internal loading (Three.js initialization)
-  if (isViewerLoading) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
-        style={{ width, height }}
-      >
-        <div className="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-4" />
-        <p className="text-slate-400 text-sm">Loading 3D viewer...</p>
-      </div>
-    );
-  }
-
-  // Empty state
-  if (!motionData) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
-        style={{ width, height }}
-      >
-        <div className="w-20 h-20 rounded-full border-2 border-slate-700 flex items-center justify-center mb-4">
-          <svg className="w-10 h-10 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-        </div>
-        <p className="text-slate-400 text-lg font-medium mb-2">No Motion Data</p>
-        <p className="text-slate-500 text-sm text-center max-w-xs">
-          Record a motion session to view the 3D skeleton visualization
-        </p>
-      </div>
-    );
-  }
-
-  // Error state - no frames
-  if (motionData && (!motionData.frames || motionData.frames.length === 0)) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl"
-        style={{ width, height }}
-      >
-        <div className="w-20 h-20 rounded-full border-2 border-yellow-600/50 flex items-center justify-center mb-4">
-          <svg className="w-10 h-10 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-        </div>
-        <p className="text-slate-300 text-lg font-medium mb-2">Empty Recording</p>
-        <p className="text-slate-500 text-sm text-center max-w-xs">
-          Motion data was captured but contains no frames. Try recording again.
-        </p>
-      </div>
-    );
-  }
-
-  const fps = getFps(motionData).toFixed(1);
-  const duration = getDurationSeconds(motionData).toFixed(1);
-  const sessionId = getSessionId(motionData).slice(0, 8);
+  const fps = motionData ? getFps(motionData).toFixed(1) : '0.0';
+  const duration = motionData ? getDurationSeconds(motionData).toFixed(1) : '0.0';
+  const sessionId = motionData ? getSessionId(motionData).slice(0, 8) : 'unknown';
+  const showEmpty = !isLoading && !motionData;
+  const showNoFrames = Boolean(motionData && (!motionData.frames || motionData.frames.length === 0));
+  const showOverlay = isLoading || isViewerLoading || showEmpty || showNoFrames;
 
   return (
-    <div className="relative select-none" style={{ width, height }}>
+    <div ref={wrapperRef} className="relative w-full max-w-full select-none overflow-hidden rounded-xl" style={{ height: viewport.height }}>
       {/* Three.js canvas */}
-      <div ref={containerRef} className="rounded-xl overflow-hidden" style={{ width, height }} />
+      <div ref={containerRef} className="rounded-xl overflow-hidden" style={{ width: viewport.width, height: viewport.height }} />
+
+      {showOverlay && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0a0f1a] rounded-xl px-4 text-center">
+          {(isLoading || isViewerLoading) && (
+            <>
+              <div className="w-12 h-12 border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin mb-4" />
+              <p className="text-slate-400 text-sm">{isLoading ? 'Loading motion data...' : 'Loading 3D viewer...'}</p>
+            </>
+          )}
+          {showEmpty && (
+            <>
+              <p className="text-slate-400 text-lg font-medium mb-2">No Motion Data</p>
+              <p className="text-slate-500 text-sm max-w-xs">
+                Record a motion session to view the 3D skeleton visualization
+              </p>
+            </>
+          )}
+          {showNoFrames && (
+            <>
+              <p className="text-slate-300 text-lg font-medium mb-2">Empty Recording</p>
+              <p className="text-slate-500 text-sm max-w-xs">
+                Motion data was captured but contains no frames. Try recording again.
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Top-left session info */}
+      {!showOverlay && (
       <div className="absolute top-4 left-4 bg-black/40 backdrop-blur-md border border-white/10 rounded-lg px-3 py-2 text-xs text-slate-300 space-y-0.5">
         <p className="font-semibold text-white tracking-wide uppercase text-[10px] mb-1 opacity-60">3D Motion</p>
         <p><span className="text-slate-500">Session</span> <span className="font-mono">{sessionId}</span></p>
         <p><span className="text-slate-500">FPS</span> <span>{fps}</span></p>
         <p><span className="text-slate-500">Duration</span> <span>{duration}s</span></p>
       </div>
+      )}
 
       {/* Export buttons */}
-      {showExport && (
+      {!showOverlay && showExport && (
         <div className="absolute top-4 right-4 flex gap-2">
           <button
             onClick={exportAsJSON}
@@ -602,12 +587,15 @@ export default function Motion3DViewer({
       )}
 
       {/* Drag hint */}
+      {!showOverlay && (
       <div className="absolute top-16 right-4 bg-black/30 backdrop-blur-md border border-white/8 rounded-lg px-3 py-1.5 text-[10px] text-slate-500 tracking-wide">
         Drag to orbit · Scroll to zoom
       </div>
+      )}
 
       {/* Bottom controls */}
-      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent rounded-b-xl px-4 pb-4 pt-8">
+      {!showOverlay && (
+      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent rounded-b-xl px-3 pb-3 pt-8 sm:px-4 sm:pb-4">
         {/* Scrubber */}
         <div className="mb-3">
           <input
@@ -628,8 +616,8 @@ export default function Motion3DViewer({
         </div>
 
         {/* Playback controls */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Step backward */}
             <button
               onClick={handleStepBackward}
@@ -702,6 +690,7 @@ export default function Motion3DViewer({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
